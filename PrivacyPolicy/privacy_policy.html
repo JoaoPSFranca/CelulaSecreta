@@ -6,8 +6,6 @@
     <title>Política de Privacidade – Célula Secreta</title>
     <meta name="description" content="Política de Privacidade do aplicativo Célula Secreta, disponível na Microsoft Store.">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
         :root {
             --bg-primary: #0f1a18;
             --bg-secondary: #1a2e2a;
@@ -258,7 +256,7 @@
     <p>Transparência completa sobre como o aplicativo funciona e quais recursos do seu dispositivo ele utiliza.</p>
     <div class="meta-info">
         <div class="meta-chip">&#128197; Última atualização: Agosto de 2026</div>
-        <div class="meta-chip">&#127991; Versão do app: 1.0</div>
+        <div class="meta-chip">&#127991; Versão do app: 4.2.0</div>
         <div class="meta-chip">&#127760; Idioma: Português (Brasil)</div>
     </div>
 </header>
@@ -306,13 +304,13 @@
                 <h2>O Que é o Aplicativo</h2>
             </div>
         </div>
-        <p><strong>Célula Secreta</strong> é um jogo educativo de perguntas e respostas temático sobre biologia celular. O objetivo do jogo é descobrir, por meio de perguntas estratégicas, qual carta (célula ou organela) o adversário escolheu secretamente — inspirado na mecânica clássica do jogo "Cara a Cara".</p>
+        <p><strong>Célula Secreta</strong> é um jogo educativo de perguntas e respostas temático sobre biologia celular. O objetivo do jogo é descobrir, por meio de perguntas estratégicas, qual carta (célula ou organismo) o adversário escolheu secretamente — inspirado na mecânica clássica do jogo "Cara a Cara".</p>
         <div class="info-card">
             <div class="info-card-title">Funcionalidades principais</div>
             <ul class="styled-list">
                 <li><strong>Modo Solo (Single Player):</strong> o usuário joga de forma independente, sem necessidade de conexão de rede.</li>
                 <li><strong>Modo Multiplayer Local:</strong> dois jogadores na mesma rede Wi-Fi/LAN podem se conectar para disputar uma partida em tempo real, sem intermediação de servidores externos.</li>
-                <li><strong>Baralho temático:</strong> o jogo contém cartas de células (animal, vegetal, bacteriana, fúngica etc.) e de organelas celulares, cada uma com propriedades, funções e ilustrações científicas.</li>
+                <li><strong>Baralho temático:</strong> o jogo contém cartas de células e organismos (animais, vegetais, fungos, protistas e bactérias), cada uma com propriedades, funções e ilustrações científicas.</li>
                 <li><strong>Sistema de perguntas:</strong> o jogador faz perguntas sobre características das cartas (ex.: "Tem núcleo?", "É procariótica?") para eliminar opções e descobrir a carta do adversário.</li>
                 <li><strong>Código de sala:</strong> no modo multiplayer, o anfitrião gera automaticamente um código alfanumérico de 6 caracteres (ex: AB3X7K) que é compartilhado com o outro jogador para ingressar na partida.</li>
             </ul>
@@ -422,7 +420,7 @@
             <div class="info-card-title">Fluxo de conexão multiplayer</div>
             <ul class="styled-list">
                 <li><strong>Criação de sala:</strong> O anfitrião gera um código aleatório de 6 caracteres (ex: AB3X7K) e começa a transmitir, a cada 2 segundos, um pacote UDP de broadcast contendo esse código junto com seu IP local.</li>
-                <li><strong>Ingresso na sala:</strong> O jogador cliente digita o código recebido. O aplicativo escuta pacotes UDP na rede por até 10 segundos para encontrar o broadcast do anfitrião com esse código e obter seu IP.</li>
+                <li><strong>Ingresso na sala:</strong> O jogador cliente digita o código recebido. Enquanto o modo LAN atual estiver em uso, o aplicativo escuta pacotes UDP com timeout de socket (<code>SO_TIMEOUT</code>) de <strong>8 segundos</strong> e espera total de até <strong>10 segundos</strong> (<code>CountDownLatch</code>) para encontrar o broadcast do anfitrião com esse código e obter seu IP.</li>
                 <li><strong>Conexão TCP:</strong> Após descobrir o IP do anfitrião, é estabelecida uma conexão TCP direta (porta 54321) entre os dois dispositivos para troca de dados do jogo em tempo real.</li>
                 <li><strong>Dados transmitidos:</strong> Apenas o estado do jogo é transmitido (cartas, perguntas, respostas, turno). Nenhuma informação pessoal é enviada.</li>
                 <li><strong>Encerramento:</strong> Ao fechar o jogo ou cancelar a partida, todas as conexões e sockets são encerrados imediatamente e os dados são descartados da memória.</li>
@@ -532,16 +530,17 @@
         </div>
         <p>Em caso de dúvidas, solicitações ou sugestões relacionadas a esta Política de Privacidade ou ao aplicativo <strong>Célula Secreta</strong>, entre em contato pelo canal disponibilizado na página do aplicativo na Microsoft Store.</p>
         <div class="contact-box">
-            <p><strong>Desenvolvedor:</strong> JotaPe</p>
+            <p><strong>Desenvolvedor:</strong> JotaPe (Joao Pedro Franca)</p>
             <p><strong>Aplicativo:</strong> Célula Secreta – Versão 4.2.0</p>
-            <p style="margin-top: 16px; font-size: 13.5px; color: var(--text-muted);">Para suporte técnico ou questões de privacidade, utilize o botão<br><em>"Entrar em contato com o suporte"</em> disponível na listagem da Microsoft Store.</p>
+            <!-- TODO: adicionar e-mail oficial de contato/privacidade do mantenedor quando definido. -->
+            <p style="margin-top: 16px; font-size: 13.5px; color: var(--text-muted);">Para suporte técnico ou questões de privacidade, utilize o botão<br><em>"Entrar em contato com o suporte"</em> na listagem da Microsoft Store<br>ou abra uma solicitação no repositório oficial:<br><a href="https://github.com/JoaoPSFranca/CelulaSecreta" style="color: var(--accent);" target="_blank" rel="noopener">github.com/JoaoPSFranca/CelulaSecreta</a></p>
         </div>
     </section>
 
 </main>
 
 <footer>
-    <p>&copy; 2026 <strong>JotaPe</strong> — Todos os direitos reservados. | <strong>Célula Secreta</strong> v4.2.0 | Distribuído via <strong>Microsoft Store</strong></p>
+    <p>&copy; 2025–2026 <strong>JotaPe (Joao Pedro Franca)</strong> — Todos os direitos reservados. | <strong>Célula Secreta</strong> v4.2.0 | Distribuído via <strong>Microsoft Store</strong></p>
     <p style="margin-top: 8px;">Esta política é regida pela legislação brasileira, em especial pela Lei Geral de Proteção de Dados (LGPD – Lei nº 13.709/2018).</p>
 </footer>
 
