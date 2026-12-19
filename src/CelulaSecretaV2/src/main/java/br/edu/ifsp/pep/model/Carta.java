@@ -49,4 +49,16 @@ public class Carta implements Serializable {
     public void setFuncoes(List<String> funcoes) { this.funcoes = funcoes; }
     public List<String> getOrganelas() { return organelas; }
     public void setOrganelas(List<String> organelas) { this.organelas = organelas; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Carta other)) return false;
+        return this.id == other.id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Integer.hashCode(id);
+    }
 }
