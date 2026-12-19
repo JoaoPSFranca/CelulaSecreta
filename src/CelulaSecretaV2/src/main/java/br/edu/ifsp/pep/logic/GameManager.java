@@ -10,40 +10,40 @@ import br.edu.ifsp.pep.service.PerguntaService;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class GameManager {
 
     // --- Atributos de Estado e Dados ---
     private Equipe suaEquipe;
     private Equipe equipeOponente;
-    private Turno turnoAtual;
+    private Turno turnoAtual = Turno.OPONENTE;
     private boolean esperandoRespostaDoJogador = false;
     private boolean modoPalpite = false;
     private boolean jogoFinalizado = false;
-    private boolean isMyTurn = false;
     private final List<Carta> todasAsCartas;
     private final List<Pergunta> bancoDePerguntas;
-    private List<Pergunta> perguntasJaFeitas = new ArrayList<>();
+    private final List<Pergunta> perguntasJaFeitas = new ArrayList<>();
 
     // --- Lógica do Oponente (Abstraída) ---
     private final Opponent opponent;
 
     public GameManager(Opponent opponent) {
-        // Serviços
         CartaService cartaService = new CartaService();
         PerguntaService perguntaService = new PerguntaService();
-        this.todasAsCartas = cartaService.carregarCartas();
-        this.bancoDePerguntas = perguntaService.carregarPerguntas();
-
-        // Armazena a implementação do oponente (seja IA, rede, etc.)
+        this.todasAsCartas = List.copyOf(cartaService.carregarCartas());
+        this.bancoDePerguntas = List.copyOf(perguntaService.carregarPerguntas());
         this.opponent = opponent;
 
         iniciarNovoJogo();
     }
 
     public void iniciarNovoJogo() {
-        // Sorteia as cartas
+        perguntasJaFeitas.clear();
+        esperandoRespostaDoJogador = false;
+        modoPalpite = false;
+        jogoFinalizado = false;
+
         List<Carta> baralhoParaSorteio = new ArrayList<>(todasAsCartas);
         Collections.shuffle(baralhoParaSorteio);
 
@@ -52,15 +52,11 @@ public class GameManager {
         suaEquipe.setCartaSecreta(baralhoParaSorteio.removeFirst());
         equipeOponente.setCartaSecreta(baralhoParaSorteio.removeFirst());
 
-        // Só tenta iniciar o oponente se ele não for nulo (ou seja, se for o modo vs. IA).
         if (this.opponent != null) {
             opponent.iniciarNovaPartida(todasAsCartas);
         }
 
-        // Sorteia quem começa (isso precisa ser adaptado para a rede depois)
-        turnoAtual = new Random().nextBoolean() ? Turno.JOGADOR : Turno.OPONENTE;
-
-//        System.out.println("Sua carta: " + suaEquipe.getCartaSecreta().getNome());
+        turnoAtual = ThreadLocalRandom.current().nextBoolean() ? Turno.JOGADOR : Turno.OPONENTE;
     }
 
     // --- Getters de Estado (para o Controller ler) ---
@@ -72,8 +68,15 @@ public class GameManager {
     public Equipe getSuaEquipe() { return suaEquipe; }
     public Equipe getEquipeOponente() { return equipeOponente; }
     public boolean isJogoFinalizado() { return jogoFinalizado; }
-    public boolean isMyTurn() { return isMyTurn; }
-    public void setMyTurn(boolean myTurn) { isMyTurn = myTurn; }
+
+    /**
+     * Fonte única de verdade para o turno: derivada diretamente de {@link #turnoAtual}.
+     */
+    public boolean isMyTurn() { return turnoAtual == Turno.JOGADOR; }
+
+    public void setMyTurn(boolean myTurn) {
+        this.turnoAtual = myTurn ? Turno.JOGADOR : Turno.OPONENTE;
+    }
 
     // --- Ações do Jogo (chamadas pelo Controller) ---
 
@@ -87,56 +90,74 @@ public class GameManager {
     }
 
     public boolean verificarPalpite(Carta cartaDoPalpite, boolean isMyGuess) {
-        if (isMyGuess)
-            return cartaDoPalpite.getId() == equipeOponente.getCartaSecreta().getId();
-        else
-            return cartaDoPalpite.getId() == suaEquipe.getCartaSecreta().getId();
+        if (cartaDoPalpite == null) {
+            return false;
+        }
+        Carta cartaAlvo = isMyGuess ? equipeOponente.getCartaSecreta() : suaEquipe.getCartaSecreta();
+        this.jogoFinalizado = true;
+        return cartaAlvo != null && cartaDoPalpite.getId() == cartaAlvo.getId();
     }
 
     public RespostaOponente processarRespostaDoOponente(Pergunta perguntaFeita) {
+        if (perguntaFeita == null) {
+            throw new IllegalArgumentException("A pergunta feita não pode ser nula.");
+        }
+        if (jogoFinalizado) {
+            throw new IllegalStateException("Não é possível processar perguntas após o fim da partida.");
+        }
         boolean resposta = perguntaFeita.testar(equipeOponente.getCartaSecreta());
         this.turnoAtual = Turno.OPONENTE;
         return new RespostaOponente(resposta);
     }
 
-    // Ação chamada pelo Controller quando o jogador responde à IA
     public void processarRespostaDoJogador(Pergunta perguntaFeitaPeloOponente, boolean resposta) {
-        opponent.processarRespostaDoJogador(perguntaFeitaPeloOponente, resposta);
+        if (perguntaFeitaPeloOponente == null) {
+            throw new IllegalArgumentException("A pergunta do oponente não pode ser nula.");
+        }
+        if (opponent != null) {
+            opponent.processarRespostaDoJogador(perguntaFeitaPeloOponente, resposta);
+        }
         this.esperandoRespostaDoJogador = false;
-        this.turnoAtual = Turno.JOGADOR; // Volta o turno para o jogador
+        this.turnoAtual = Turno.JOGADOR;
     }
 
     public ResultadoTurnoOponente executarTurnoOponente() {
+        if (jogoFinalizado || opponent == null) {
+            return new ResultadoTurnoOponente(null, null);
+        }
+
         List<Pergunta> perguntasDisponiveis = new ArrayList<>(bancoDePerguntas);
         perguntasDisponiveis.removeAll(perguntasJaFeitas);
 
-        AcaoOponente acao = opponent.decidirAcao(perguntasDisponiveis, new ArrayList<>());
+        AcaoOponente acao = opponent.decidirAcao(perguntasDisponiveis, List.of());
 
         if (acao == null) {
-            return new ResultadoTurnoOponente(null, null); // Nenhuma ação
+            return new ResultadoTurnoOponente(null, null);
         }
 
         if (acao.isPergunta()) {
             Pergunta perguntaEscolhida = acao.getPergunta();
-            perguntasJaFeitas.add(perguntaEscolhida);
+            if (!perguntasJaFeitas.contains(perguntaEscolhida)) {
+                perguntasJaFeitas.add(perguntaEscolhida);
+            }
             this.esperandoRespostaDoJogador = true;
+            this.turnoAtual = Turno.JOGADOR;
             return new ResultadoTurnoOponente(perguntaEscolhida, null);
         }
 
         if (acao.isPalpite()) {
             Carta palpite = acao.getPalpite();
-            boolean acertou = palpite.getId() == suaEquipe.getCartaSecreta().getId();
-            this.jogoFinalizado = true; // O jogo acaba aqui!
+            boolean acertou = palpite != null
+                    && suaEquipe.getCartaSecreta() != null
+                    && palpite.getId() == suaEquipe.getCartaSecreta().getId();
+            this.jogoFinalizado = true;
             return new ResultadoTurnoOponente(null, new PalpiteOponente(palpite, acertou));
         }
 
         return new ResultadoTurnoOponente(null, null);
     }
 
-    // Classe auxiliar para encapsular a resposta
     public record RespostaOponente(boolean resposta) {}
-
-    // Classe interna para encapsular o resultado do turno do oponente
     public record ResultadoTurnoOponente(Pergunta pergunta, PalpiteOponente palpite) {}
     public record PalpiteOponente(Carta carta, boolean acertou) {}
 }

@@ -5,7 +5,7 @@ import br.edu.ifsp.pep.model.Pergunta;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 public class OpponentAI implements Opponent {
@@ -14,45 +14,58 @@ public class OpponentAI implements Opponent {
 
     @Override
     public void iniciarNovaPartida(List<Carta> todasAsCartas) {
+        if (todasAsCartas == null) {
+            this.cartasCandidatas = new ArrayList<>();
+            return;
+        }
         this.cartasCandidatas = new ArrayList<>(todasAsCartas);
     }
 
+    /**
+     * Escolhe a pergunta que melhor divide o conjunto de candidatas (divisão binária próxima de 50%).
+     * Retorna {@code null} quando não há mais cartas candidatas (ex.: respostas inconsistentes do jogador).
+     */
     @Override
     public AcaoOponente decidirAcao(List<Pergunta> perguntasDisponiveis, List<Carta> cartasAtivasNoTabuleiro) {
-        // Lógica de escolher pergunta
-        List<Pergunta> perguntasUteis = new ArrayList<>();
-        if (cartasCandidatas.size() > 1) { // Só faz sentido perguntar se há mais de 1 candidato
+        if (this.cartasCandidatas == null || this.cartasCandidatas.isEmpty()) {
+            return null;
+        }
+
+        if (cartasCandidatas.size() > 1 && perguntasDisponiveis != null && !perguntasDisponiveis.isEmpty()) {
+            double alvo = cartasCandidatas.size() / 2.0;
+            double menorDistancia = Double.MAX_VALUE;
+            List<Pergunta> melhoresPerguntas = new ArrayList<>();
+
             for (Pergunta p : perguntasDisponiveis) {
+                if (p == null) {
+                    continue;
+                }
                 long countSim = this.cartasCandidatas.stream().filter(p::testar).count();
                 if (countSim > 0 && countSim < this.cartasCandidatas.size()) {
-                    perguntasUteis.add(p);
+                    double distancia = Math.abs(countSim - alvo);
+                    if (distancia < menorDistancia - 1e-9) {
+                        menorDistancia = distancia;
+                        melhoresPerguntas.clear();
+                        melhoresPerguntas.add(p);
+                    } else if (Math.abs(distancia - menorDistancia) <= 1e-9) {
+                        melhoresPerguntas.add(p);
+                    }
                 }
+            }
+
+            if (!melhoresPerguntas.isEmpty()) {
+                int index = ThreadLocalRandom.current().nextInt(melhoresPerguntas.size());
+                return AcaoOponente.criarAcaoDePergunta(melhoresPerguntas.get(index));
             }
         }
 
-        // Se encontrar perguntas úteis, sorteia uma e cria uma AÇÃO de pergunta.
-        if (!perguntasUteis.isEmpty()) {
-            Random random = new Random();
-            int index = random.nextInt(perguntasUteis.size());
-            return AcaoOponente.criarAcaoDePergunta(perguntasUteis.get(index));
-        }
-
-        // Se NÃO há perguntas úteis, ou se só resta 1 carta, partimos para o palpite.
-        if (!cartasCandidatas.isEmpty()) {
-            Random random = new Random();
-            int index = random.nextInt(cartasCandidatas.size());
-            Carta cartaParaPalpite = cartasCandidatas.get(index);
-            return AcaoOponente.criarAcaoDePalpite(cartaParaPalpite);
-        }
-
-        // Caso de falha (não deveria acontecer), não faz nada.
-        System.out.println("Falhou");
-        return null;
+        int index = ThreadLocalRandom.current().nextInt(cartasCandidatas.size());
+        return AcaoOponente.criarAcaoDePalpite(cartasCandidatas.get(index));
     }
 
     @Override
     public void processarRespostaDoJogador(Pergunta pergunta, boolean resposta) {
-        if (this.cartasCandidatas == null || this.cartasCandidatas.isEmpty()) {
+        if (pergunta == null || this.cartasCandidatas == null || this.cartasCandidatas.isEmpty()) {
             return;
         }
 
