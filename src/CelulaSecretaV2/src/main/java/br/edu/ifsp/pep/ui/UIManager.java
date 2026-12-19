@@ -1,24 +1,69 @@
 package br.edu.ifsp.pep.ui;
 
-import br.edu.ifsp.pep.model.*;
+import br.edu.ifsp.pep.model.Carta;
+import br.edu.ifsp.pep.model.Equipe;
+import br.edu.ifsp.pep.model.Pergunta;
+import br.edu.ifsp.pep.model.Pergunta.CategoriaPergunta;
+import br.edu.ifsp.pep.utills.ChallengeQuestion;
+import br.edu.ifsp.pep.utills.ChallengeReviewItem;
 import javafx.animation.Interpolator;
 import javafx.animation.RotateTransition;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Bounds;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.*;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 import javafx.scene.transform.Rotate;
 import javafx.util.Duration;
 
+import java.net.URL;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public class UIManager {
 
+    private static final String MODAL_PERGUNTAS_ID = "perguntasModal";
+    private static final String MODAL_CONFIRMACAO_ID = "confirmacaoModal";
+    private static final String MODAL_FIM_DE_JOGO_ID = "fimDeJogoModal";
+    private static final String MODAL_PREPARACAO_DESAFIO_ID = "preparacaoDesafioModal";
+    private static final String MODAL_CONVITE_DESAFIO_ID = "conviteDesafioModal";
+    private static final String MODAL_AGUARDANDO_ID = "aguardandoModal";
+    private static final String MODAL_FIM_DESAFIO_ID = "fimDesafioModal";
+
+    private static final String FLIPPING_KEY = "card.flipping";
+    private static final double CARD_FIT_WIDTH = 104;
+    private static final double CARD_FIT_HEIGHT = 156;
+    private static final double ZOOM_WIDTH = 220;
+    private static final double ZOOM_HEIGHT = 330;
+
     private final StackPane rootPane;
+    private final BorderPane fase1Pane;
     private final GridPane cardGrid;
     private final VBox chatBox;
     private final ScrollPane chatScroll;
@@ -27,7 +72,6 @@ public class UIManager {
     private final VBox zoomContainer;
     private final ImageView zoomCartaImageView;
     private final Image imagemVerso;
-    private VBox fimDesafioPane;
 
     private final VBox painelDesafio;
     private final Label labelTimer;
@@ -37,13 +81,17 @@ public class UIManager {
     private final Button btnCancelarDesafio;
     private final Runnable onCancelarEspera;
 
-    public UIManager(StackPane rootPane, GridPane cardGrid, VBox chatBox, ScrollPane chatScroll,
+    private final Map<String, Image> imageCache = new HashMap<>();
+    private Label resultadoFinalLabel;
+
+    public UIManager(StackPane rootPane, BorderPane fase1Pane, GridPane cardGrid, VBox chatBox, ScrollPane chatScroll,
                      ImageView suaCartaImage, Button btnPerguntar, Button btnPalpitar,
                      Button btnSim, Button btnNao, VBox zoomContainer, ImageView zoomCartaImageView,
                      VBox painelDesafio, Label labelTimer, Label labelPerguntaDesafio,
                      GridPane gridOpcoesDesafio, Label labelContador, Button btnCancelarDesafio,
                      Runnable onCancelarEspera) {
         this.rootPane = rootPane;
+        this.fase1Pane = fase1Pane;
         this.cardGrid = cardGrid;
         this.chatBox = chatBox;
         this.chatScroll = chatScroll;
@@ -61,16 +109,33 @@ public class UIManager {
         this.labelContador = labelContador;
         this.btnCancelarDesafio = btnCancelarDesafio;
         this.onCancelarEspera = onCancelarEspera;
-        this.imagemVerso = new Image(getClass().getResource("/images/verso.png").toExternalForm());
+        this.imagemVerso = loadImage("/images/verso.png");
 
-        this.chatBox.heightProperty().addListener((obs, oldHeight, newHeight) -> {
-            this.chatScroll.setVvalue(1.0);
+        this.chatBox.heightProperty().addListener((obs, oldHeight, newHeight) -> this.chatScroll.setVvalue(1.0));
+    }
+
+    public Image loadImage(String path) {
+        return imageCache.computeIfAbsent(path, p -> {
+            URL url = getClass().getResource(p);
+            if (url == null) {
+                System.err.println("Recurso de imagem não encontrado: " + p);
+                return null;
+            }
+            return new Image(url.toExternalForm());
         });
+    }
+
+    public ImageView criarCardImageView(Carta carta) {
+        ImageView view = new ImageView(loadImage("/images/carta_menor/" + carta.getNomeImagem() + ".png"));
+        view.setFitWidth(CARD_FIT_WIDTH);
+        view.setFitHeight(CARD_FIT_HEIGHT);
+        view.setPreserveRatio(true);
+        return view;
     }
 
     public void exibirCartaSecreta(Carta carta) {
         String path = "/images/carta_sorteada/" + carta.getNomeImagem() + ".png";
-        suaCartaImage.setImage(new Image(getClass().getResource(path).toExternalForm()));
+        suaCartaImage.setImage(loadImage(path));
     }
 
     public void updateUIForTurnState(boolean isMyTurn, boolean isAwaitingPlayerResponse) {
@@ -80,26 +145,44 @@ public class UIManager {
             btnPalpitar.setDisable(true);
             btnSim.setDisable(true);
             btnNao.setDisable(true);
+        } else if (isAwaitingPlayerResponse) {
+            cardGrid.setDisable(true);
+            btnPerguntar.setDisable(true);
+            btnPalpitar.setDisable(true);
+            btnSim.setDisable(false);
+            btnNao.setDisable(false);
         } else {
-            if (isAwaitingPlayerResponse) { // Vez de Reponder Sim ou Não
-                cardGrid.setDisable(true);
-                btnPerguntar.setDisable(true);
-                btnPalpitar.setDisable(true);
-                btnSim.setDisable(false); // Habilita Sim
-                btnNao.setDisable(false); // Habilita Não
-            } else { // Vez de Palpitar / Perguntar
-                cardGrid.setDisable(false);
-                btnPerguntar.setDisable(false); // Habilita Perguntar
-                btnPalpitar.setDisable(false); // Habilita Palpitar
-                btnSim.setDisable(true);
-                btnNao.setDisable(true);
-            }
+            cardGrid.setDisable(false);
+            btnPerguntar.setDisable(false);
+            btnPalpitar.setDisable(false);
+            btnSim.setDisable(true);
+            btnNao.setDisable(true);
         }
     }
 
+    public void bloquearAcoesFase1() {
+        cardGrid.setDisable(true);
+        btnPerguntar.setDisable(true);
+        btnPalpitar.setDisable(true);
+        btnSim.setDisable(true);
+        btnNao.setDisable(true);
+    }
+
+    public boolean isCartaAnimando(Button carta) {
+        return Boolean.TRUE.equals(carta.getProperties().get(FLIPPING_KEY));
+    }
+
     public void animarCarta(Button carta, boolean paraVerso, Carta cartaInfo) {
+        if (isCartaAnimando(carta)) {
+            return;
+        }
         Node graphicNode = carta.getGraphic();
-        RotateTransition rotateOut = new RotateTransition(Duration.millis(150), graphicNode);
+        if (graphicNode == null) {
+            return;
+        }
+        carta.getProperties().put(FLIPPING_KEY, Boolean.TRUE);
+
+        RotateTransition rotateOut = new RotateTransition(Duration.millis(140), graphicNode);
         rotateOut.setAxis(Rotate.Y_AXIS);
         rotateOut.setFromAngle(0);
         rotateOut.setToAngle(90);
@@ -111,48 +194,100 @@ public class UIManager {
                 newGraphic = new ImageView(imagemVerso);
             } else {
                 String imagePath = "/images/carta_menor/" + cartaInfo.getNomeImagem() + ".png";
-                newGraphic = new ImageView(new Image(getClass().getResource(imagePath).toExternalForm()));
+                newGraphic = new ImageView(loadImage(imagePath));
             }
-            newGraphic.setFitHeight(165);
-            newGraphic.setFitWidth(110);
+            newGraphic.setFitWidth(CARD_FIT_WIDTH);
+            newGraphic.setFitHeight(CARD_FIT_HEIGHT);
+            newGraphic.setPreserveRatio(true);
             carta.setGraphic(newGraphic);
 
-            RotateTransition rotateIn = new RotateTransition(Duration.millis(150), newGraphic);
+            RotateTransition rotateIn = new RotateTransition(Duration.millis(140), newGraphic);
             rotateIn.setAxis(Rotate.Y_AXIS);
             rotateIn.setFromAngle(270);
             rotateIn.setToAngle(360);
             rotateIn.setInterpolator(Interpolator.EASE_BOTH);
+            rotateIn.setOnFinished(ev -> carta.getProperties().remove(FLIPPING_KEY));
             rotateIn.play();
         });
 
         rotateOut.play();
     }
 
-    public void mostrarPainelDePerguntas(List<Pergunta> bancoDePerguntas, Consumer<Pergunta> onConfirmAction) {
-        cardGrid.setDisable(true);
-        btnPalpitar.setDisable(true);
-        btnPerguntar.setDisable(true);
+    public void mostrarPainelDePerguntas(List<Pergunta> bancoDePerguntas,
+                                         Consumer<Pergunta> onConfirmAction,
+                                         Runnable onCancelAction) {
+        bloquearAcoesFase1();
 
-        VBox painelPerguntas = new VBox(20);
-        // ... (código de criação e estilo do painel, como antes)
+        VBox painelPerguntas = new VBox(14);
+        painelPerguntas.getStyleClass().add("modal-card");
         painelPerguntas.setAlignment(Pos.CENTER);
-        painelPerguntas.setStyle("-fx-background-color: #31413d; -fx-padding: 40; -fx-border-color: #a0d4c8; -fx-border-width: 3; -fx-border-radius: 20; -fx-background-radius: 20;");
-        painelPerguntas.setMaxSize(600, 500);
+        painelPerguntas.setMaxSize(760, 580);
+        painelPerguntas.setPrefSize(720, 560);
 
         Label titulo = new Label("Escolha sua Pergunta");
-        titulo.setStyle("-fx-font-size: 20px; -fx-text-fill: #e0e5e4;");
+        titulo.getStyleClass().add("modal-title");
 
-        ListView<Pergunta> listaDePerguntas = new ListView<>();
-        listaDePerguntas.getItems().addAll(bancoDePerguntas);
+        Label criterio = new Label("Todas as perguntas avaliam apenas o que está representado/rotulado na carta.");
+        criterio.getStyleClass().add("board-hint");
+        criterio.setWrapText(true);
+        criterio.setTextAlignment(TextAlignment.CENTER);
+
+        TextField buscaInput = new TextField();
+        buscaInput.setPromptText("Buscar pergunta (ex: ribossomo, DNA, mitocôndria)...");
+
+        FlowPane chips = new FlowPane(8, 8);
+        chips.setAlignment(Pos.CENTER_LEFT);
+
+        ObservableList<Pergunta> source = FXCollections.observableArrayList(bancoDePerguntas);
+        FilteredList<Pergunta> filtered = new FilteredList<>(source, p -> true);
+        CategoriaPergunta[] catSelecionada = {null};
+
+        Runnable applyFilter = () -> {
+            String termo = buscaInput.getText() == null ? "" : buscaInput.getText().trim().toLowerCase(Locale.ROOT);
+            filtered.setPredicate(p -> {
+                boolean matchCat = catSelecionada[0] == null || p.getCategoria() == catSelecionada[0];
+                boolean matchTxt = termo.isEmpty() || p.getTexto().toLowerCase(Locale.ROOT).contains(termo);
+                return matchCat && matchTxt;
+            });
+        };
+
+        Button chipTodas = createFilterChip("Todas", true);
+        chips.getChildren().add(chipTodas);
+        chipTodas.setOnAction(e -> {
+            catSelecionada[0] = null;
+            updateChipSelection(chips, chipTodas);
+            applyFilter.run();
+        });
+
+        for (CategoriaPergunta cat : CategoriaPergunta.values()) {
+            Button chip = createFilterChip(rotuloCategoriaPergunta(cat), false);
+            chip.setOnAction(e -> {
+                catSelecionada[0] = cat;
+                updateChipSelection(chips, chip);
+                applyFilter.run();
+            });
+            chips.getChildren().add(chip);
+        }
+        buscaInput.textProperty().addListener((obs, o, n) -> applyFilter.run());
+
+        ListView<Pergunta> listaDePerguntas = new ListView<>(filtered);
+        listaDePerguntas.setPlaceholder(new Label("Nenhuma pergunta encontrada."));
+        VBox.setVgrow(listaDePerguntas, Priority.ALWAYS);
         listaDePerguntas.setCellFactory(param -> {
             ListCell<Pergunta> cell = new ListCell<>() {
                 @Override
                 protected void updateItem(Pergunta item, boolean empty) {
                     super.updateItem(item, empty);
-                    setText(empty || item == null ? null : item.getTexto());
+                    if (empty || item == null) {
+                        setText(null);
+                    } else {
+                        setText(item.getTexto());
+                    }
                 }
             };
             cell.getStyleClass().add("perguntas-list-cell");
+            cell.setWrapText(true);
+            cell.prefWidthProperty().bind(listaDePerguntas.widthProperty().subtract(28));
             return cell;
         });
 
@@ -160,134 +295,250 @@ public class UIManager {
         Button btnCancelar = new Button("Cancelar");
         btnConfirmar.getStyleClass().add("round-button");
         btnCancelar.getStyleClass().add("round-button");
+        btnConfirmar.setStyle("-fx-padding: 8 28 8 28;");
+        btnCancelar.setStyle("-fx-padding: 8 28 8 28;");
         btnConfirmar.setDisable(true);
 
-        listaDePerguntas.getSelectionModel().selectedItemProperty().addListener((obs, old, aNew) -> btnConfirmar.setDisable(aNew == null));
+        listaDePerguntas.getSelectionModel().selectedItemProperty()
+                .addListener((obs, old, aNew) -> btnConfirmar.setDisable(aNew == null));
 
         HBox botoes = new HBox(15, btnConfirmar, btnCancelar);
         botoes.setAlignment(Pos.CENTER);
-        painelPerguntas.getChildren().addAll(titulo, listaDePerguntas, botoes);
-        rootPane.getChildren().add(painelPerguntas);
 
-        btnCancelar.setOnAction(e -> {
-            rootPane.getChildren().remove(painelPerguntas);
-            updateUIForTurnState(true, false);
-        });
+        painelPerguntas.getChildren().addAll(titulo, criterio, buscaInput, chips, listaDePerguntas, botoes);
 
-        btnConfirmar.setOnAction(e -> {
-            Pergunta pergunta = listaDePerguntas.getSelectionModel().getSelectedItem();
-            if (pergunta != null) {
-                rootPane.getChildren().remove(painelPerguntas);
-                onConfirmAction.accept(pergunta); // Executa a ação passada pelo Controller
+        StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_PERGUNTAS_ID, painelPerguntas, () -> {
+            if (onCancelAction != null) {
+                onCancelAction.run();
             }
         });
+
+        Runnable confirmSelected = () -> {
+            Pergunta pergunta = listaDePerguntas.getSelectionModel().getSelectedItem();
+            if (pergunta != null) {
+                UIAlert.fecharModal(rootPane, backdrop);
+                onConfirmAction.accept(pergunta);
+            }
+        };
+
+        btnCancelar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            if (onCancelAction != null) {
+                onCancelAction.run();
+            }
+        });
+        btnConfirmar.setOnAction(e -> confirmSelected.run());
+        listaDePerguntas.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && listaDePerguntas.getSelectionModel().getSelectedItem() != null) {
+                confirmSelected.run();
+            }
+        });
+        backdrop.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER && listaDePerguntas.getSelectionModel().getSelectedItem() != null) {
+                e.consume();
+                confirmSelected.run();
+            }
+        });
+        Platform.runLater(buscaInput::requestFocus);
     }
 
-    public void mostrarPainelConfirmacao(ImageView cartaSelecionadaView, Runnable onConfirmAction) {
-        cardGrid.setDisable(true);
-        btnPalpitar.setDisable(true);
+    public void mostrarPainelConfirmacao(ImageView cartaSelecionadaView,
+                                         Runnable onConfirmAction,
+                                         Runnable onCancelAction) {
+        bloquearAcoesFase1();
 
-        VBox confirmacaoPane = new VBox(20);
-        // ... (código de criação e estilo do painel, como antes)
+        VBox confirmacaoPane = new VBox(18);
+        confirmacaoPane.getStyleClass().add("modal-card");
         confirmacaoPane.setAlignment(Pos.CENTER);
-        confirmacaoPane.setStyle("-fx-background-color: #31413d; -fx-padding: 40; -fx-border-color: #a0d4c8; -fx-border-width: 3; -fx-border-radius: 20; -fx-background-radius: 20;");
-        confirmacaoPane.setMaxSize(450, 400);
+        confirmacaoPane.setMaxSize(460, Region.USE_PREF_SIZE);
 
         Label msg = new Label("Confirmar este palpite?");
-        msg.setStyle("-fx-font-size: 20px; -fx-text-fill: #e0e5e4;");
+        msg.getStyleClass().add("modal-title");
 
         ImageView palpiteView = new ImageView(cartaSelecionadaView.getImage());
-        palpiteView.setFitHeight(165);
-        palpiteView.setFitWidth(110);
+        palpiteView.setFitHeight(195);
+        palpiteView.setPreserveRatio(true);
 
         Button confirmar = new Button("Confirmar");
         Button voltar = new Button("Voltar");
         confirmar.getStyleClass().add("round-button");
         voltar.getStyleClass().add("round-button");
+        confirmar.setStyle("-fx-padding: 8 28 8 28;");
+        voltar.setStyle("-fx-padding: 8 28 8 28;");
 
         HBox botoes = new HBox(15, confirmar, voltar);
         botoes.setAlignment(Pos.CENTER);
 
         confirmacaoPane.getChildren().addAll(msg, palpiteView, botoes);
-        rootPane.getChildren().add(confirmacaoPane);
+
+        StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_CONFIRMACAO_ID, confirmacaoPane, () -> {
+            if (onCancelAction != null) {
+                onCancelAction.run();
+            }
+        });
 
         confirmar.setOnAction(e -> {
-            rootPane.getChildren().remove(confirmacaoPane);
-            onConfirmAction.run(); // Executa a ação passada pelo Controller
+            UIAlert.fecharModal(rootPane, backdrop);
+            onConfirmAction.run();
         });
-
         voltar.setOnAction(e -> {
-            cardGrid.setDisable(false);
-            btnPalpitar.setDisable(false);
-            rootPane.getChildren().remove(confirmacaoPane);
+            UIAlert.fecharModal(rootPane, backdrop);
+            if (onCancelAction != null) {
+                onCancelAction.run();
+            }
         });
+        Platform.runLater(confirmar::requestFocus);
     }
 
     public void exibirFimDeJogo(boolean vitoria, Equipe oponente, Runnable onChallengeAction, Runnable onExitAction) {
-        cardGrid.setDisable(true);
-        btnPalpitar.setDisable(true);
-        btnPerguntar.setDisable(true);
+        bloquearAcoesFase1();
+        esconderZoom();
 
-        VBox fimDeJogoPane = new VBox(20);
+        VBox fimDeJogoPane = new VBox(18);
+        fimDeJogoPane.getStyleClass().add("modal-card");
         fimDeJogoPane.setAlignment(Pos.CENTER);
-        fimDeJogoPane.setStyle("-fx-background-color: #31413d; -fx-padding: 50; -fx-border-color: #a0d4c8; -fx-border-width: 3; -fx-border-radius: 20; -fx-background-radius: 20;");
-        fimDeJogoPane.setMaxSize(450, 450); // Aumentei um pouco a altura para os novos botões
+        fimDeJogoPane.setMaxSize(480, Region.USE_PREF_SIZE);
 
         Label titulo = new Label(vitoria ? "Você Venceu!" : "Você Perdeu!");
         titulo.setStyle("-fx-font-size: 32px; -fx-text-fill: " + (vitoria ? "#a0d4c8" : "#ff8a80") + "; -fx-font-weight: bold;");
 
         fimDeJogoPane.getChildren().add(titulo);
 
-        // Só mostra a carta se for DERROTA e a equipe não for nula
         if (!vitoria && oponente != null && oponente.getCartaSecreta() != null) {
             Label info = new Label("A carta secreta era:");
-            info.setStyle("-fx-font-size: 16px; -fx-text-fill: #e0e5e4;");
+            info.getStyleClass().add("modal-subtitle");
 
-            ImageView cartaCorretaView = new ImageView();
             String path = "/images/carta_maior/" + oponente.getCartaSecreta().getNomeImagem() + ".png";
-            cartaCorretaView.setImage(new Image(getClass().getResource(path).toExternalForm()));
-            cartaCorretaView.setFitHeight(165);
+            ImageView cartaCorretaView = new ImageView(loadImage(path));
+            cartaCorretaView.setFitHeight(200);
             cartaCorretaView.setPreserveRatio(true);
             fimDeJogoPane.getChildren().addAll(info, cartaCorretaView);
         }
 
         Button btnJogarDesafio = new Button("Jogar Desafio (Fase 2)");
         btnJogarDesafio.getStyleClass().add("round-button");
+        btnJogarDesafio.setStyle("-fx-padding: 8 28 8 28;");
+
+        Button btnSair = new Button("Voltar ao Menu");
+        btnSair.getStyleClass().add("menu-button-secondary");
+        btnSair.setStyle("-fx-padding: 8 28 8 28;");
+
+        VBox.setMargin(btnJogarDesafio, new Insets(10, 0, 0, 0));
+        fimDeJogoPane.getChildren().addAll(btnJogarDesafio, btnSair);
+
+        StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_FIM_DE_JOGO_ID, fimDeJogoPane, null);
+
         btnJogarDesafio.setOnAction(e -> {
-            rootPane.getChildren().remove(fimDeJogoPane); // Fecha o painel
-            onChallengeAction.run(); // Executa a ação do desafio
+            UIAlert.fecharModal(rootPane, backdrop);
+            onChallengeAction.run();
+        });
+        btnSair.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            onExitAction.run();
+        });
+        Platform.runLater(btnJogarDesafio::requestFocus);
+    }
+
+    public void exibirPreparacaoDesafio(boolean podeEscolherCronometro,
+                                        boolean cronometroPadrao,
+                                        int totalQuestoes,
+                                        Consumer<Boolean> onComecar,
+                                        Runnable onVoltar) {
+        VBox card = new VBox(16);
+        card.getStyleClass().add("modal-card");
+        card.setAlignment(Pos.CENTER);
+        card.setMaxSize(580, Region.USE_PREF_SIZE);
+
+        Label titulo = new Label("Preparar para a Fase 2");
+        titulo.getStyleClass().add("modal-title");
+
+        Label info = new Label(
+                "Você responderá a " + totalQuestoes + " questões de múltipla escolha.\n"
+                + "O cronômetro só começa quando você clicar em \"Começar!\".\n"
+                + "Ao final, você verá seu placar numérico, o gabarito e as explicações."
+        );
+        info.getStyleClass().add("modal-subtitle");
+        info.setWrapText(true);
+        info.setTextAlignment(TextAlignment.CENTER);
+        info.setMaxWidth(500);
+
+        CheckBox chkCronometro = new CheckBox("Ativar cronômetro (modo desafio)");
+        chkCronometro.setSelected(cronometroPadrao);
+        chkCronometro.setStyle("-fx-text-fill: #e0e5e4; -fx-font-size: 15px;");
+        chkCronometro.setVisible(podeEscolherCronometro);
+        chkCronometro.setManaged(podeEscolherCronometro);
+
+        Label modoNota = new Label(cronometroPadrao
+                ? "Modo: Com cronômetro (empates nos acertos são decididos pelo menor tempo)."
+                : "Modo: Estudo sem cronômetro (sem pressão de tempo).");
+        modoNota.getStyleClass().add("board-hint");
+        modoNota.setWrapText(true);
+        modoNota.setTextAlignment(TextAlignment.CENTER);
+
+        chkCronometro.selectedProperty().addListener((obs, oldV, selected) ->
+                modoNota.setText(selected
+                        ? "Modo: Com cronômetro (empates nos acertos são decididos pelo menor tempo)."
+                        : "Modo: Estudo sem cronômetro (sem pressão de tempo)."));
+
+        Button btnComecar = new Button("Começar!");
+        btnComecar.getStyleClass().add("round-button");
+        btnComecar.setStyle("-fx-padding: 8 34 8 34;");
+        btnComecar.setDefaultButton(true);
+
+        Button btnVoltar = new Button("Voltar");
+        btnVoltar.getStyleClass().add("menu-button-secondary");
+        btnVoltar.setStyle("-fx-padding: 8 28 8 28;");
+
+        HBox botoes = new HBox(15, btnComecar, btnVoltar);
+        botoes.setAlignment(Pos.CENTER);
+
+        card.getChildren().addAll(titulo, info, chkCronometro, modoNota, botoes);
+
+        StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_PREPARACAO_DESAFIO_ID, card, () -> {
+            if (onVoltar != null) {
+                onVoltar.run();
+            }
         });
 
-        Button btnSair = new Button("Sair do Jogo");
-        btnSair.getStyleClass().add("round-button");
-        btnSair.setOnAction(e -> onExitAction.run()); // Executa a ação de sair
-
-        VBox.setMargin(btnJogarDesafio, new javafx.geometry.Insets(20, 0, 0, 0)); // Adiciona espaço
-        fimDeJogoPane.getChildren().addAll(btnJogarDesafio, btnSair);
-        rootPane.getChildren().add(fimDeJogoPane);
+        btnComecar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            onComecar.accept(chkCronometro.isSelected());
+        });
+        btnVoltar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            if (onVoltar != null) {
+                onVoltar.run();
+            }
+        });
+        Platform.runLater(btnComecar::requestFocus);
     }
 
     public void exibirZoom(Button cartaButton, int row) {
         Carta cartaDoBotao = (Carta) cartaButton.getUserData();
         String imagemMaiorPath = "/images/carta_maior/" + cartaDoBotao.getNomeImagem() + ".png";
-        zoomCartaImageView.setImage(new Image(getClass().getResource(imagemMaiorPath).toExternalForm()));
+        zoomCartaImageView.setImage(loadImage(imagemMaiorPath));
 
-        Bounds boundsDoBotao = cartaButton.localToScene(cartaButton.getBoundsInLocal());
-        double xPos = boundsDoBotao.getMinX() + (boundsDoBotao.getWidth() / 2) - (zoomContainer.getWidth() / 2);
-        double yPos;
-        double offset = 10.0;
+        zoomContainer.autosize();
+        double zoomW = zoomContainer.getWidth() > 0 ? zoomContainer.getWidth() : ZOOM_WIDTH;
+        double zoomH = zoomContainer.getHeight() > 0 ? zoomContainer.getHeight() : ZOOM_HEIGHT;
 
-        if (row <= 1) {
-            yPos = boundsDoBotao.getMaxY() + offset;
-            yPos += 165;
-        } else {
-            yPos = boundsDoBotao.getMinY() - zoomContainer.getHeight() - offset;
-            yPos -= 175;
-        }
+        Bounds boundsBotao = cartaButton.localToScene(cartaButton.getBoundsInLocal());
+        Bounds boundsRoot = rootPane.localToScene(rootPane.getBoundsInLocal());
 
-        Bounds boundsDoRootPane = rootPane.localToScene(rootPane.getBoundsInLocal());
-        zoomContainer.setTranslateX(xPos - boundsDoRootPane.getMinX());
-        zoomContainer.setTranslateY(yPos - boundsDoRootPane.getMinY());
+        double relX = boundsBotao.getMinX() - boundsRoot.getMinX() + (boundsBotao.getWidth() - zoomW) / 2.0;
+        double offset = 12.0;
+        double relY = (row <= 1)
+                ? (boundsBotao.getMaxY() - boundsRoot.getMinY() + offset)
+                : (boundsBotao.getMinY() - boundsRoot.getMinY() - zoomH - offset);
+
+        double maxX = Math.max(8.0, rootPane.getWidth() - zoomW - 8.0);
+        double maxY = Math.max(8.0, rootPane.getHeight() - zoomH - 8.0);
+        relX = Math.max(8.0, Math.min(relX, maxX));
+        relY = Math.max(8.0, Math.min(relY, maxY));
+
+        zoomContainer.setTranslateX(0);
+        zoomContainer.setTranslateY(0);
+        zoomContainer.resizeRelocate(relX, relY, zoomW, zoomH);
         zoomContainer.setVisible(true);
     }
 
@@ -299,7 +550,7 @@ public class UIManager {
         HBox container = new HBox();
         Label label = new Label(message);
         label.setWrapText(true);
-        label.setMaxWidth(200);
+        label.setMaxWidth(210);
 
         if (fromPlayer) {
             container.setAlignment(Pos.CENTER_RIGHT);
@@ -317,52 +568,56 @@ public class UIManager {
         container.setAlignment(Pos.CENTER);
         Label label = new Label(message);
         label.getStyleClass().add("chat-msg-system");
+        label.setWrapText(true);
+        label.setMaxWidth(240);
+        label.setTextAlignment(TextAlignment.CENTER);
         container.getChildren().add(label);
         chatBox.getChildren().add(container);
     }
 
-    public void atualizarModoPalpite(boolean modoPalpite, Button[] cartaBotoes, boolean[] cartaAtiva) {
+    public void atualizarModoPalpite(boolean modoPalpite, List<Button> cartaBotoes, boolean[] cartaAtiva) {
         if (modoPalpite) {
             btnPalpitar.setText("Cancelar Palpite");
             btnPalpitar.getStyleClass().add("active");
-
             btnPerguntar.setDisable(true);
 
-            for (int i = 0; i < cartaBotoes.length; i++) {
-                if (!cartaAtiva[i]) {
-                    cartaBotoes[i].getStyleClass().add("guess-mode-card");
+            for (int i = 0; i < cartaBotoes.size(); i++) {
+                if (i < cartaAtiva.length && !cartaAtiva[i]) {
+                    cartaBotoes.get(i).getStyleClass().add("guess-mode-card");
                 }
             }
         } else {
             btnPalpitar.setText("Palpitar");
             btnPalpitar.getStyleClass().remove("active");
-
-            updateUIForTurnState(true, false);
-
             for (Button cartaBtn : cartaBotoes) {
                 cartaBtn.getStyleClass().removeAll("guess-mode-card", "selecionada");
             }
         }
     }
 
+    public void fecharTodosModaisDesafio() {
+        UIAlert.fecharModal(rootPane, MODAL_FIM_DE_JOGO_ID);
+        UIAlert.fecharModal(rootPane, MODAL_PREPARACAO_DESAFIO_ID);
+        UIAlert.fecharModal(rootPane, MODAL_CONVITE_DESAFIO_ID);
+        UIAlert.fecharModal(rootPane, MODAL_AGUARDANDO_ID);
+        UIAlert.fecharModal(rootPane, MODAL_FIM_DESAFIO_ID);
+        this.resultadoFinalLabel = null;
+    }
+
     public void transicionarParaDesafio() {
-        rootPane.getChildren().removeIf(node -> node.getStyle().contains("-fx-background-color: #31413d;"));
-        rootPane.getChildren().removeIf(node -> "fimDesafioPane".equals(node.getId()));
-        this.fimDesafioPane = null;
+        fecharTodosModaisDesafio();
+        UIAlert.fecharModal(rootPane, MODAL_PERGUNTAS_ID);
+        UIAlert.fecharModal(rootPane, MODAL_CONFIRMACAO_ID);
+        esconderZoom();
 
-        // Esconde a Fase 1
-        cardGrid.setVisible(false);
-        cardGrid.setManaged(false);
-        chatBox.getParent().setVisible(false); // Esconde o VBox pai do chat
-        chatBox.getParent().setManaged(false);
-        suaCartaImage.getParent().getParent().setVisible(false); // Esconde o VBox pai dos botões da direita
-        suaCartaImage.getParent().getParent().setManaged(false);
+        // Oculta a Fase 1 inteira explicitamente (sem depender de getParent()).
+        fase1Pane.setVisible(false);
+        fase1Pane.setManaged(false);
 
-        // Mostra a Fase 2
+        painelDesafio.setDisable(false);
         painelDesafio.setVisible(true);
         painelDesafio.setManaged(true);
 
-        // Mostra o botão de cancelar
         btnCancelarDesafio.setVisible(true);
         btnCancelarDesafio.setManaged(true);
     }
@@ -372,10 +627,21 @@ public class UIManager {
         btnCancelarDesafio.setManaged(false);
     }
 
-    public void exibirPerguntaDesafio(ChallengeItem item, Consumer<String> onOpcaoSelecionada) {
+    public void exibirPerguntaDesafio(ChallengeQuestion item,
+                                      int numero,
+                                      int total,
+                                      boolean cronometrado,
+                                      Consumer<String> onOpcaoSelecionada) {
+        atualizarContadorDesafio(numero, total);
+        labelTimer.setVisible(true);
+        labelTimer.setManaged(true);
+        if (!cronometrado) {
+            labelTimer.setText("Modo estudo (sem cronômetro)");
+        }
+
         labelPerguntaDesafio.setText(item.pergunta());
-        labelPerguntaDesafio.setWrapText(true); // Permite quebra de linha na pergunta também
-        gridOpcoesDesafio.getChildren().clear(); // Limpa opções anteriores
+        labelPerguntaDesafio.setWrapText(true);
+        gridOpcoesDesafio.getChildren().clear();
 
         if (item.opcoes() == null || item.opcoes().size() != 4) {
             labelPerguntaDesafio.setText("Erro: O item do desafio está mal formatado.");
@@ -389,12 +655,9 @@ public class UIManager {
                 Button opcaoBtn = new Button(opcaoTexto);
                 opcaoBtn.getStyleClass().add("challenge-option-button");
                 opcaoBtn.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
-                opcaoBtn.setWrapText(true); // Habilita quebra de linha no texto do botão
-                opcaoBtn.setTextAlignment(javafx.scene.text.TextAlignment.CENTER); // Centraliza o texto
-
-                // Define a ação do botão para chamar o callback
+                opcaoBtn.setWrapText(true);
+                opcaoBtn.setTextAlignment(TextAlignment.CENTER);
                 opcaoBtn.setOnAction(e -> onOpcaoSelecionada.accept(opcaoTexto));
-
                 gridOpcoesDesafio.add(opcaoBtn, col, row);
             }
         }
@@ -408,124 +671,192 @@ public class UIManager {
         labelContador.setText(perguntaAtual + "/" + totalPerguntas);
     }
 
-    public void exibirFimDesafio(int acertos, int totalPerguntas, String tempoFinal, List<Boolean> respostas) {
-        if (this.fimDesafioPane != null && rootPane.getChildren().contains(this.fimDesafioPane)) {
-            return; // O painel já está sendo exibido, não faça nada.
-        }
-
-        // Desabilita o painel de perguntas
+    public void exibirFimDesafio(int acertos,
+                                 int totalPerguntas,
+                                 boolean cronometrado,
+                                 Double tempoSegundos,
+                                 List<ChallengeReviewItem> revisao,
+                                 String statusInicial,
+                                 Runnable onVoltarAoMenu) {
         painelDesafio.setDisable(true);
+        esconderBotaoCancelarDesafio();
 
-        this.fimDesafioPane = new VBox(20);
-        this.fimDesafioPane.setId("fimDesafioPane");
-
-        fimDesafioPane.setAlignment(Pos.CENTER);
-        fimDesafioPane.setStyle("-fx-background-color: #31413d; -fx-padding: 50; -fx-border-color: #a0d4c8; -fx-border-width: 3; -fx-border-radius: 20; -fx-background-radius: 20;");
-        fimDesafioPane.setMaxSize(500, 400);
+        VBox card = new VBox(14);
+        card.getStyleClass().add("modal-card");
+        card.setAlignment(Pos.TOP_CENTER);
+        card.setMaxSize(960, 660);
+        card.setPrefSize(920, 640);
 
         Label titulo = new Label("Desafio Concluído!");
-        titulo.setStyle("-fx-font-size: 32px; -fx-text-fill: #a0d4c8; -fx-font-weight: bold;");
+        titulo.getStyleClass().add("modal-title");
 
-        Label placarLabel = new Label("Seu placar: " + acertos + " / " + totalPerguntas);
-        placarLabel.setStyle("-fx-font-size: 20px; -fx-text-fill: #e0e5e4;");
+        int percentual = totalPerguntas == 0 ? 0 : (int) Math.round((acertos * 100.0) / totalPerguntas);
+        Label placarDestaque = new Label(acertos + " / " + totalPerguntas + " (" + percentual + "%)");
+        placarDestaque.getStyleClass().add("score-highlight");
 
-        Label tempoLabel = new Label("Tempo final: " + tempoFinal);
-        tempoLabel.setStyle("-fx-font-size: 20px; -fx-text-fill: #e0e5e4;");
+        String tempoTexto = (cronometrado && tempoSegundos != null)
+                ? "Tempo: " + formatarTempo(tempoSegundos)
+                : "Modo estudo (sem cronômetro)";
+        Label tempoLabel = new Label(tempoTexto);
+        tempoLabel.getStyleClass().add("modal-subtitle");
 
-        // NOVO: Criar feedback visual das respostas
-        HBox feedbackBox = new HBox(10);
-        feedbackBox.setAlignment(Pos.CENTER);
-        
-        for (Boolean acertou : respostas) {
-            Label iconLabel = new Label(acertou ? "✓" : "❌");
-            iconLabel.setStyle("-fx-font-size: 24px;");
-            feedbackBox.getChildren().add(iconLabel);
+        this.resultadoFinalLabel = new Label(statusInicial != null ? statusInicial : "");
+        this.resultadoFinalLabel.setStyle("-fx-font-size: 18px; -fx-text-fill: #e0e5e4; -fx-font-weight: bold;");
+        this.resultadoFinalLabel.setWrapText(true);
+        this.resultadoFinalLabel.setTextAlignment(TextAlignment.CENTER);
+
+        VBox reviewList = new VBox(10);
+        reviewList.setFillWidth(true);
+        for (int i = 0; i < revisao.size(); i++) {
+            ChallengeReviewItem r = revisao.get(i);
+            reviewList.getChildren().add(buildReviewCard(i + 1, r));
         }
 
-        fimDesafioPane.getChildren().addAll(titulo, placarLabel, tempoLabel, feedbackBox);
+        ScrollPane scroll = new ScrollPane(reviewList);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent; -fx-padding: 6;");
+        VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        // Adiciona o painel de fim de desafio sobre o painel de desafio
-        rootPane.getChildren().add(fimDesafioPane);
+        Button btnVoltar = new Button("Voltar ao Menu");
+        btnVoltar.getStyleClass().add("round-button");
+        btnVoltar.setStyle("-fx-padding: 8 34 8 34;");
+        btnVoltar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, MODAL_FIM_DESAFIO_ID);
+            this.resultadoFinalLabel = null;
+            onVoltarAoMenu.run();
+        });
+
+        card.getChildren().addAll(titulo, placarDestaque, tempoLabel, resultadoFinalLabel, scroll, btnVoltar);
+
+        UIAlert.mostrarModal(rootPane, MODAL_FIM_DESAFIO_ID, card, null);
+        Platform.runLater(btnVoltar::requestFocus);
     }
 
-    public void exibirResultadoFinal(String mensagemResultado, Runnable onFechar) {
-        // Encontra o painel 'fimDesafioPane' que já está na tela
-        if (this.fimDesafioPane == null) {
-            System.err.println("Erro: O painel 'fimDesafioPane' é nulo. Não é possível exibir o resultado final.");
-            return; // Painel não foi criado, não faz nada
+    private VBox buildReviewCard(int numero, ChallengeReviewItem r) {
+        Label badge = new Label(r.acertou() ? "ACERTOU" : "ERROU");
+        badge.getStyleClass().add(r.acertou() ? "badge-acerto" : "badge-erro");
+
+        Label perguntaLabel = new Label(numero + ". " + r.pergunta());
+        perguntaLabel.setStyle("-fx-font-size: 15px; -fx-text-fill: #e0e5e4; -fx-font-weight: bold;");
+        perguntaLabel.setWrapText(true);
+        HBox.setHgrow(perguntaLabel, Priority.ALWAYS);
+
+        HBox header = new HBox(10, badge, perguntaLabel);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        String marcadaTxt = (r.alternativaMarcada() == null || r.alternativaMarcada().isBlank())
+                ? "Não respondida"
+                : r.alternativaMarcada();
+        Label marcadaLabel = new Label("Sua resposta: " + marcadaTxt);
+        marcadaLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + (r.acertou() ? "#a7ebd0" : "#ffb0b0") + ";");
+        marcadaLabel.setWrapText(true);
+
+        Label corretaLabel = new Label("Resposta correta: " + r.respostaCorreta());
+        corretaLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #a0d4c8; -fx-font-weight: bold;");
+        corretaLabel.setWrapText(true);
+
+        Label explicacaoLabel = new Label("Explicação: " + r.explicacao());
+        explicacaoLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #d0dfdc;");
+        explicacaoLabel.setWrapText(true);
+
+        VBox box = new VBox(5, header, marcadaLabel, corretaLabel, explicacaoLabel);
+        box.getStyleClass().addAll("review-card", r.acertou() ? "acerto" : "erro");
+        return box;
+    }
+
+    public void exibirResultadoFinal(String mensagemResultado) {
+        if (this.resultadoFinalLabel == null) {
+            System.err.println("Aviso: painel de fim de desafio ainda não foi aberto para atualizar resultado final.");
+            return;
         }
-
-        Label vencedorLabel = new Label(mensagemResultado);
-        vencedorLabel.setStyle("-fx-font-size: 22px; -fx-text-fill: #e0e5e4; -fx-font-weight: bold;");
-        VBox.setMargin(vencedorLabel, new javafx.geometry.Insets(15, 0, 0, 0));
-
-        Button fecharBtn = new Button("Fechar Jogo");
-        fecharBtn.getStyleClass().add("round-button");
-        fecharBtn.setOnAction(e -> onFechar.run());
-        VBox.setMargin(fecharBtn, new javafx.geometry.Insets(15, 0, 0, 0));
-
-        fimDesafioPane.getChildren().addAll(vencedorLabel, fecharBtn);
+        this.resultadoFinalLabel.setText(mensagemResultado);
     }
 
     public void exibirAguardandoOponente(String mensagem) {
-        VBox aguardandoPane = new VBox(20);
-        aguardandoPane.setId("aguardandoPane"); // ID para podermos fechar depois
-        aguardandoPane.setAlignment(Pos.CENTER);
-        aguardandoPane.setStyle("-fx-background-color: rgba(40, 40, 40, 0.85); -fx-padding: 50;");
+        VBox aguardandoCard = new VBox(18);
+        aguardandoCard.getStyleClass().add("modal-card");
+        aguardandoCard.setAlignment(Pos.CENTER);
+        aguardandoCard.setMaxSize(460, Region.USE_PREF_SIZE);
 
         Label label = new Label(mensagem);
-        label.setStyle("-fx-text-fill: white; -fx-font-size: 18px;");
+        label.getStyleClass().add("modal-subtitle");
+        label.setWrapText(true);
+        label.setTextAlignment(TextAlignment.CENTER);
+
         ProgressIndicator pi = new ProgressIndicator();
 
         Button btnCancelar = new Button("Cancelar");
         btnCancelar.getStyleClass().add("menu-button-secondary");
-        btnCancelar.setStyle("-fx-padding: 10 30 10 30;");
-        btnCancelar.setOnAction(e -> {
-            rootPane.getChildren().remove(aguardandoPane);
-            onCancelarEspera.run();
-        });
+        btnCancelar.setStyle("-fx-padding: 8 30 8 30;");
 
-        aguardandoPane.getChildren().addAll(label, pi, btnCancelar);
-        rootPane.getChildren().add(aguardandoPane);
+        aguardandoCard.getChildren().addAll(label, pi, btnCancelar);
+
+        StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_AGUARDANDO_ID, aguardandoCard, () -> {
+            if (onCancelarEspera != null) {
+                onCancelarEspera.run();
+            }
+        });
+        btnCancelar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            if (onCancelarEspera != null) {
+                onCancelarEspera.run();
+            }
+        });
+        Platform.runLater(btnCancelar::requestFocus);
     }
 
     public void fecharAguardando() {
-        rootPane.getChildren().removeIf(node -> "aguardandoPane".equals(node.getId()));
+        UIAlert.fecharModal(rootPane, MODAL_AGUARDANDO_ID);
+    }
+
+    public void fecharConviteDesafio() {
+        UIAlert.fecharModal(rootPane, MODAL_CONVITE_DESAFIO_ID);
+    }
+
+    public void fecharPreparacaoDesafio() {
+        UIAlert.fecharModal(rootPane, MODAL_PREPARACAO_DESAFIO_ID);
     }
 
     public void exibirConviteDesafio(Runnable onAceitar, Runnable onRecusar) {
-        // Remove qualquer painel anterior
-        rootPane.getChildren().removeIf(node -> node.getStyle() != null && node.getStyle().contains("-fx-background-color: #31413d;"));
+        UIAlert.fecharModal(rootPane, MODAL_FIM_DE_JOGO_ID);
 
-        VBox convitePane = new VBox(20);
+        VBox convitePane = new VBox(18);
+        convitePane.getStyleClass().add("modal-card");
         convitePane.setAlignment(Pos.CENTER);
-        convitePane.setStyle("-fx-background-color: #31413d; -fx-padding: 50; -fx-border-color: #a0d4c8; -fx-border-width: 3; -fx-border-radius: 20; -fx-background-radius: 20;");
-        convitePane.setMaxSize(450, 450);
+        convitePane.setMaxSize(480, Region.USE_PREF_SIZE);
 
         Label titulo = new Label("Convite para Desafio!");
-        titulo.setStyle("-fx-font-size: 24px; -fx-text-fill: #a0d4c8; -fx-font-weight: bold;");
+        titulo.getStyleClass().add("modal-title");
+
         Label sub = new Label("O oponente quer participar da Fase 2. Você aceita o desafio?");
-        sub.setStyle("-fx-font-size: 16px; -fx-text-fill: #e0e5e4;");
+        sub.getStyleClass().add("modal-subtitle");
+        sub.setWrapText(true);
+        sub.setTextAlignment(TextAlignment.CENTER);
+        sub.setMaxWidth(400);
 
         Button btnAceitar = new Button("Aceitar");
         btnAceitar.getStyleClass().add("round-button");
-        btnAceitar.setOnAction(e -> {
-            rootPane.getChildren().remove(convitePane);
-            onAceitar.run();
-        });
+        btnAceitar.setStyle("-fx-padding: 8 28 8 28;");
 
         Button btnRecusar = new Button("Recusar");
-        btnRecusar.getStyleClass().add("round-button");
-        btnRecusar.setOnAction(e -> {
-            rootPane.getChildren().remove(convitePane);
-            onRecusar.run();
-        });
+        btnRecusar.getStyleClass().add("menu-button-secondary");
+        btnRecusar.setStyle("-fx-padding: 8 28 8 28;");
 
         HBox botoes = new HBox(15, btnAceitar, btnRecusar);
         botoes.setAlignment(Pos.CENTER);
 
         convitePane.getChildren().addAll(titulo, sub, botoes);
-        rootPane.getChildren().add(convitePane);
+
+        StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_CONVITE_DESAFIO_ID, convitePane, null);
+        btnAceitar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            onAceitar.run();
+        });
+        btnRecusar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            onRecusar.run();
+        });
+        Platform.runLater(btnAceitar::requestFocus);
     }
 
     public void exibirAlertaCustomizado(String titulo, String mensagem) {
@@ -536,7 +867,33 @@ public class UIManager {
         UIAlert.mostrarAlerta(rootPane, titulo, mensagem, onFechar);
     }
 
-    public void exibirAlertaComOpcoes(String titulo, String mensagem, String opcao1, String opcao2, Runnable onOpcao1, Runnable onOpcao2) {
-        UIAlert.mostrarAlertaComOpcoes(rootPane, titulo, mensagem, opcao1, opcao2, onOpcao1, onOpcao2);
+    public static String formatarTempo(double tempoSegundos) {
+        long total = Math.max(0, Math.round(tempoSegundos));
+        long minutes = total / 60;
+        long seconds = total % 60;
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    private Button createFilterChip(String label, boolean selected) {
+        Button chip = new Button(label);
+        chip.getStyleClass().add("filter-chip");
+        if (selected) {
+            chip.getStyleClass().add("selected");
+        }
+        return chip;
+    }
+
+    private void updateChipSelection(FlowPane chips, Button active) {
+        chips.getChildren().forEach(node -> node.getStyleClass().remove("selected"));
+        active.getStyleClass().add("selected");
+    }
+
+    private String rotuloCategoriaPergunta(CategoriaPergunta cat) {
+        return switch (cat) {
+            case REINO_TIPO -> "Reino / Tipo";
+            case ESTRUTURAS_GERAIS -> "Estruturas Gerais";
+            case ORGANELAS -> "Organelas";
+            case ESPECIFICAS -> "Específicas";
+        };
     }
 }

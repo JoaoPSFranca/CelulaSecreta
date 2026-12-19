@@ -1,76 +1,99 @@
-/* Cartas do grid */
+/* ============ RAÍZES DAS TELAS ============ */
+.menu-root {
+    -fx-background-color: #0f3233;
+    -fx-padding: 0;
+}
+
+.game-root {
+    -fx-background-color: #394a46;
+    -fx-padding: 12;
+}
+
+/* ============ CARTAS DO GRID ============ */
 .card-button {
     -fx-background-color: transparent;
     -fx-padding: 0;
     -fx-border-color: #a0d4c8;
     -fx-border-style: solid;
     -fx-border-width: 2px;
-    -fx-border-radius: 5px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 8, 0, 0, 3);
     -fx-cursor: hand;
-    -fx-transition: all 0.2s ease-in-out;
 }
 
-/* Botão de enviar*/
-#btnEnviar {
-    -fx-background-color: #31413d;
-    -fx-border-color: #a0d4c8;
-    -fx-border-width: 2px;
-    -fx-background-radius: 50;
-    -fx-border-radius: 50%;
-    -fx-padding: 8;
-    -fx-alignment: center;
-    -fx-cursor: hand;
-}
-#btnEnviar .image-view {
-    -fx-image: url("../images/enter.png");
-    -fx-fill: #394a46;
+.card-button:hover {
+    -fx-border-color: #e0fff7;
+    -fx-border-width: 3px;
+    -fx-effect: dropshadow(gaussian, rgba(160,212,200,0.8), 14, 0.35, 0, 0);
 }
 
-/* Botões de Ação (Sim, Não, Palpitar, Perguntar) */
+.card-button.guess-mode-card {
+    -fx-effect: dropshadow(gaussian, white, 15, 0.5, 0, 0);
+}
+
+.card-button.selecionada {
+    -fx-effect: dropshadow(gaussian, #f0e68c, 20, 0.8, 0, 0);
+    -fx-border-color: #f0e68c;
+}
+
+/* Dica discreta acima do grid */
+.board-hint {
+    -fx-text-fill: #c6e0da;
+    -fx-font-size: 13px;
+    -fx-font-style: italic;
+}
+
+.board-scroll {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.board-scroll .viewport {
+    -fx-background-color: transparent;
+}
+
+/* ============ BOTÕES DE AÇÃO (Sim, Não, Palpitar, Perguntar) ============ */
 #btnSim, #btnNao, .round-button, #btnPerguntar {
     -fx-background-color: #31413d;
     -fx-text-fill: #e0e5e4;
     -fx-border-color: #a0d4c8;
     -fx-border-width: 2px;
-    -fx-font-size: 20px;
+    -fx-font-size: 18px;
     -fx-background-radius: 50;
     -fx-border-radius: 50;
-    -fx-pref-height: 55px;
+    -fx-pref-height: 50px;
     -fx-cursor: hand;
     -fx-font-weight: bold;
 }
 
 #btnSim, #btnNao {
-    -fx-pref-width: 145px;
+    -fx-pref-width: 140px;
 }
 
 #btnPerguntar {
-    -fx-font-size: 18px;
-    -fx-pref-width: 259px;
-    -fx-pref-height: 64px;
+    -fx-font-size: 17px;
+    -fx-pref-width: 245px;
+    -fx-pref-height: 54px;
 }
 
-/* Efeito de hover para TODOS os botões de ação */
-#btnSim:hover, #btnNao:hover, .round-button:hover, #btnPerguntar:hover, #btnEnviar:hover {
+#btnSim:hover, #btnNao:hover, .round-button:hover, #btnPerguntar:hover {
     -fx-background-color: #a0d4c8;
     -fx-border-color: #31413d;
     -fx-text-fill: #31413d;
 }
 
-#btnPalpitar{
+#btnPalpitar {
     -fx-background-color: #a0d4c8;
     -fx-border-color: #31413d;
     -fx-text-fill: #31413d;
     -fx-border-width: 2px;
-    -fx-font-size: 20px;
+    -fx-font-size: 17px;
     -fx-background-radius: 50;
     -fx-border-radius: 50;
     -fx-cursor: hand;
     -fx-font-weight: bold;
-    fx-font-size: 18px;
-    -fx-pref-width: 259px;
-    -fx-pref-height: 64px;
+    -fx-pref-width: 245px;
+    -fx-pref-height: 54px;
 }
 
 #btnPalpitar:hover {
@@ -79,73 +102,71 @@
     -fx-border-color: #a0d4c8;
 }
 
-/* Altera o ícone do botão Enviar durante o hover */
-#btnEnviar:hover .image-view {
-    -fx-image: url("../images/dark_enter.png");
+/* Destaque real quando o modo palpite está ativo */
+#btnPalpitar.active {
+    -fx-background-color: #f0e68c;
+    -fx-text-fill: #24302d;
+    -fx-border-color: #31413d;
+    -fx-effect: dropshadow(gaussian, rgba(240,230,140,0.65), 12, 0.4, 0, 0);
 }
 
-/* Campo de código da sala */
-#codigoSala {
-    -fx-pref-width: 209px;
-    -fx-pref-height: 64px;
-    -fx-alignment: center;
+#btnPalpitar.active:hover {
+    -fx-background-color: #e6d86e;
+    -fx-text-fill: #1b2422;
+}
+
+/* ============ SUA CARTA (container Region suporta borda) ============ */
+.sua-carta-container {
+    -fx-padding: 6;
+}
+
+.sua-carta-frame {
+    -fx-border-color: #a0d4c8;
+    -fx-border-style: solid;
+    -fx-border-width: 3px;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-background-color: #31413d;
+    -fx-padding: 4;
+}
+
+/* ============ LABELS E CHAT ============ */
+.label {
+    -fx-text-fill: #e0e5e4;
     -fx-font-size: 16px;
 }
 
-/* Sua Carta (imagem) */
-#suaCartaImage {
-    -fx-border-color: #a0d4c8;
-    -fx-border-style: solid;
-    -fx-border-width: 5px;
-    -fx-border-radius: 50%;
-    -fx-min-width: 225px;
-    -fx-min-height: 357px;
-}
-
-/* Input do chat */
-#chatInput {
-    -fx-pref-width: 296px;
-    -fx-pref-height: 41px;
-    -fx-background-radius: 8;
-    -fx-font-size: 14px;
-}
-
-.label {
+.panel-title {
     -fx-text-fill: #e0e5e4;
-    -fx-font-size: 20px;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
 }
 
-/* Mensagens do chat */
 .chat-msg-player {
-    -fx-background-color: #4b5f5b; /* Um verde um pouco mais claro para a sua mensagem */
+    -fx-background-color: #4b5f5b;
     -fx-text-fill: #e0e5e4;
     -fx-padding: 10px;
     -fx-background-radius: 15;
     -fx-font-size: 13px;
 }
+
 .chat-msg-received {
-    -fx-background-color: #40514d; /* Um tom intermediário para a mensagem recebida */
+    -fx-background-color: #40514d;
     -fx-text-fill: #e0e5e4;
     -fx-padding: 10px;
     -fx-background-radius: 15;
     -fx-font-size: 13px;
 }
 
-/* Margem do app */
-.root {
-    -fx-padding: 20;
+.chat-msg-system {
+    -fx-background-color: transparent;
+    -fx-text-fill: #99a6a3;
+    -fx-font-style: italic;
+    -fx-padding: 6px;
+    -fx-font-size: 13px;
 }
 
-.confirmation-pane {
-    -fx-background-color: white;
-    -fx-background-radius: 25px;
-    -fx-padding: 30px;
-    -fx-border-color: #bbb;
-    -fx-border-radius: 25px;
-    -fx-border-width: 1px;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 10, 0, 0, 4);
-}
-
+/* ============ INPUTS E SCROLL ============ */
 .text-field {
     -fx-background-color: #31413d;
     -fx-text-fill: #e0e5e4;
@@ -160,12 +181,42 @@
     -fx-background-color: transparent;
 }
 .scroll-pane .viewport {
-    -fx-background-color: #31413d; /* Fundo do chat igual aos inputs */
+    -fx-background-color: #31413d;
 }
 .scroll-pane .corner {
     -fx-background-color: transparent;
 }
 
+.scroll-bar:vertical,
+.scroll-bar:horizontal {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar:vertical .track-background,
+.scroll-bar:horizontal .track-background {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #a0d4c8;
+    -fx-background-insets: 3;
+    -fx-background-radius: 8px;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #b0e4d8;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 4 0 0;
+    -fx-shape: "";
+}
+
+/* ============ ZOOM ============ */
 .zoom-pane {
     -fx-border-color: #a0d4c8;
     -fx-border-width: 3px;
@@ -175,91 +226,146 @@
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.7), 20, 0, 0, 0);
 }
 
-.card-button.selecionada {
-    -fx-effect: dropshadow(gaussian, #f0e68c, 20, 0.8, 0, 0); /* Adiciona um brilho dourado */
-    -fx-border-color: #f0e68c;
+/* ============ MODAIS, BACKDROP E LISTAS ============ */
+.modal-backdrop {
+    -fx-background-color: rgba(12, 22, 20, 0.72);
+    -fx-padding: 20;
 }
 
-/* Estilo para o componente ListView em si */
-.list-view {
+.modal-card {
     -fx-background-color: #31413d;
+    -fx-padding: 30;
+    -fx-border-color: #a0d4c8;
+    -fx-border-width: 3;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.55), 24, 0.2, 0, 8);
 }
 
-/* Estilo padrão para cada célula da lista de perguntas */
+.modal-title {
+    -fx-font-size: 24px;
+    -fx-text-fill: #a0d4c8;
+    -fx-font-weight: bold;
+}
+
+.modal-subtitle {
+    -fx-font-size: 16px;
+    -fx-text-fill: #e0e5e4;
+}
+
+.list-view {
+    -fx-background-color: #293734;
+    -fx-border-color: #4b5f5b;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
 .perguntas-list-cell {
-    -fx-background-color: transparent; /* Fundo transparente por padrão */
+    -fx-background-color: transparent;
     -fx-text-fill: #e0e5e4;
     -fx-font-size: 14px;
-    -fx-padding: 8px; /* Adiciona um espaçamento interno */
+    -fx-padding: 8px;
 }
 
-/* Estilo para a célula QUANDO ELA ESTÁ SELECIONADA */
+.perguntas-list-cell:filled:hover {
+    -fx-background-color: rgba(160, 212, 200, 0.18);
+}
+
 .perguntas-list-cell:filled:selected {
-    -fx-background-color: #a0d4c8; /* Usa a cor de destaque */
-    -fx-text-fill: #31413d; /* Texto escuro para ser legível no fundo claro */
+    -fx-background-color: #a0d4c8;
+    -fx-text-fill: #31413d;
     -fx-background-radius: 5px;
 }
 
-/* Garante que o contêiner da barra de rolagem seja transparente */
-.scroll-bar:vertical,
-.scroll-bar:horizontal {
-    -fx-background-color: transparent;
-}
-
-/* Remove o fundo padrão da barra de rolagem */
-.scroll-bar:vertical .track-background,
-.scroll-bar:horizontal .track-background {
-    -fx-background-color: transparent;
-    -fx-background-insets: 0;
-    -fx-border-color: transparent;
-}
-
-/* Estiliza o indicador (a parte que você arrasta) */
-.scroll-bar .thumb {
-    -fx-background-color: #a0d4c8; /* Usa nossa cor de destaque */
-    -fx-background-insets: 3; /* Pequeno espaçamento interno */
-    -fx-background-radius: 8px; /* Cantos arredondados */
-}
-
-/* Efeito de hover para o indicador */
-.scroll-bar .thumb:hover {
-    -fx-background-color: #b0e4d8; /* Um tom um pouco mais claro */
-}
-
-/* Esconde os botões de seta de incremento e decremento */
-.scroll-bar .increment-button,
-.scroll-bar .decrement-button {
-    -fx-background-color: transparent;
-    -fx-padding: 0 4 0 0; /* Ajusta o padding para eles não ocuparem espaço */
-    -fx-shape: ""; /* Remove a forma da seta */
-}
-
-/* NOVO: Estilo para mensagens do sistema no chat */
-.chat-msg-system {
-    -fx-background-color: transparent; /* Sem balão */
-    -fx-text-fill: #99a6a3; /* Cor sutil, a mesma do texto de dica */
-    -fx-font-style: italic;
-    -fx-padding: 8px;
+/* ============ CHIPS DE FILTRO (PERGUNTAS / GLOSSÁRIO) ============ */
+.filter-chip {
+    -fx-background-color: #293734;
+    -fx-text-fill: #d0dfdc;
+    -fx-border-color: #5d7872;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 16;
+    -fx-background-radius: 16;
     -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 14 6 14;
+    -fx-cursor: hand;
 }
 
-.card-button.guess-mode-card {
-    -fx-effect: dropshadow(gaussian, white, 15, 0.5, 0, 0);
+.filter-chip:hover {
+    -fx-border-color: #a0d4c8;
+    -fx-text-fill: #ffffff;
 }
 
-/* Brilho amarelo para a carta especificamente selecionada */
-.card-button.selecionada {
-    -fx-effect: dropshadow(gaussian, #f0e68c, 20, 0.8, 0, 0);
-    -fx-border-color: #f0e68c;
-}
-
-/* Estilo para o botão Palpitar quando está ativo (modo toggle) */
-#btnPalpitar.active {
+.filter-chip.selected {
     -fx-background-color: #a0d4c8;
-    -fx-text-fill: #31413d;
+    -fx-text-fill: #24302d;
+    -fx-border-color: #a0d4c8;
 }
 
-/* ============ BOTÕES DE DESAFIO (FASE 2) ============ */
+/* ============ BADGES E REVISÃO PÓS-FASE 2 ============ */
+.badge-acerto {
+    -fx-background-color: #2e7d5b;
+    -fx-text-fill: #e8fff4;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 10 4 10;
+    -fx-background-radius: 12;
+    -fx-border-color: #8be0b8;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+}
+
+.badge-erro {
+    -fx-background-color: #8e3535;
+    -fx-text-fill: #ffecec;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 10 4 10;
+    -fx-background-radius: 12;
+    -fx-border-color: #ff9a9a;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+}
+
+.review-card {
+    -fx-background-color: #263431;
+    -fx-border-color: #4b5f5b;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12;
+}
+
+.review-card.acerto {
+    -fx-border-color: #6bc49c;
+}
+
+.review-card.erro {
+    -fx-border-color: #e28080;
+}
+
+.glossary-card {
+    -fx-background-color: #263431;
+    -fx-border-color: #4b5f5b;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12;
+}
+
+.tutorial-section-title {
+    -fx-font-size: 16px;
+    -fx-text-fill: #a0d4c8;
+    -fx-font-weight: bold;
+}
+
+.score-highlight {
+    -fx-font-size: 28px;
+    -fx-text-fill: #a0d4c8;
+    -fx-font-weight: bold;
+}
+
+/* ============ BOTÕES E CONTADOR DE DESAFIO (FASE 2 — consolidado de ChallengeStyle.css) ============ */
 .challenge-option-button {
     -fx-background-color: #40514d;
     -fx-text-fill: #e0e5e4;
@@ -267,27 +373,28 @@
     -fx-border-width: 2px;
     -fx-border-radius: 10px;
     -fx-background-radius: 10px;
-    -fx-font-size: 16px;
+    -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-padding: 15px;
+    -fx-padding: 12px;
     -fx-cursor: hand;
-    -fx-transition: all 0.2s ease-in-out;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 8, 0, 0, 2);
     -fx-text-alignment: center;
-    -fx-wrapText: true;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
+    -fx-min-height: 80px;
 }
 
 .challenge-option-button:hover {
     -fx-background-color: #a0d4c8;
     -fx-text-fill: #31413d;
     -fx-border-color: #31413d;
-    -fx-effect: dropshadow(gaussian, rgba(160, 212, 200, 0.6), 12, 0.8, 0, 0);
+    -fx-effect: dropshadow(gaussian, rgba(160,212,200,0.6), 12, 0.8, 0, 0);
 }
 
 .challenge-option-button:pressed {
     -fx-background-color: #7cb8ac;
     -fx-border-color: #31413d;
-    -fx-effect: dropshadow(gaussian, rgba(160, 212, 200, 0.8), 15, 1.0, 0, 0);
+    -fx-effect: dropshadow(gaussian, rgba(160,212,200,0.8), 15, 1.0, 0, 0);
 }
 
 .challenge-option-button:disabled {
@@ -298,7 +405,6 @@
     -fx-cursor: default;
 }
 
-/* ============ CONTADOR DE PERGUNTAS (FASE 2) ============ */
 .challenge-counter {
     -fx-font-size: 24px;
     -fx-font-weight: bold;
@@ -311,7 +417,7 @@
     -fx-background-radius: 8px;
 }
 
-/* Menu Inicial Styles */
+/* ============ MENU INICIAL ============ */
 .menu-button {
     -fx-background-color: #a0d4c8;
     -fx-text-fill: #31413d;
@@ -324,7 +430,7 @@
     -fx-cursor: hand;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 8, 0, 0, 3);
     -fx-min-width: 200px;
-    -fx-min-height: 60px;
+    -fx-min-height: 58px;
 }
 
 .menu-button:hover {
@@ -349,8 +455,8 @@
     -fx-border-width: 2px;
     -fx-cursor: hand;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 8, 0, 0, 3);
-    -fx-min-width: 150px;
-    -fx-min-height: 50px;
+    -fx-min-width: 145px;
+    -fx-min-height: 44px;
 }
 
 .menu-button-secondary:hover {
@@ -360,7 +466,6 @@
     -fx-effect: dropshadow(gaussian, rgba(160, 212, 200, 0.6), 12, 0, 0, 5);
 }
 
-/* Menu TextField */
 #ipInput {
     -fx-background-color: #31413d;
     -fx-text-fill: #e0e5e4;
@@ -369,22 +474,22 @@
     -fx-border-color: #a0d4c8;
     -fx-border-radius: 15;
     -fx-border-width: 2px;
-    -fx-font-size: 16px;
-    -fx-padding: 15;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-padding: 14;
 }
 
 #ipInput:focused {
-    -fx-border-color: #a0d4c8;
+    -fx-border-color: #e0fff7;
     -fx-border-width: 2px;
     -fx-effect: dropshadow(gaussian, rgba(160, 212, 200, 0.4), 8, 0, 0, 2);
 }
 
-/* Progress Indicator no Menu */
 .progress-indicator {
     -fx-progress-color: #a0d4c8;
 }
 
-/* Labels no Menu */
 #labelCarregando {
     -fx-text-fill: #a0d4c8;
     -fx-font-size: 24px;
