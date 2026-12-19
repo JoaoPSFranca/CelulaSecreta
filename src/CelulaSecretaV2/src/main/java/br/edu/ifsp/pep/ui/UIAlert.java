@@ -31,6 +31,30 @@ public class UIAlert {
         backdrop.setPickOnBounds(true);
         backdrop.setAlignment(Pos.CENTER);
 
+        // Garante que nenhum modal ultrapasse os limites visuais atuais da cena (sem vazar listeners).
+        double initialMaxW = card.getMaxWidth();
+        double initialMaxH = card.getMaxHeight();
+        Runnable clamp = () -> {
+            double availW = rootPane.getWidth() - 40;
+            double availH = rootPane.getHeight() - 40;
+            if (availW > 120) {
+                card.setMaxWidth(initialMaxW > 0 ? Math.min(initialMaxW, availW) : availW);
+            }
+            if (availH > 120) {
+                card.setMaxHeight(initialMaxH > 0 ? Math.min(initialMaxH, availH) : availH);
+            }
+        };
+        clamp.run();
+        javafx.beans.value.ChangeListener<Number> sizeListener = (obs, o, n) -> clamp.run();
+        rootPane.widthProperty().addListener(sizeListener);
+        rootPane.heightProperty().addListener(sizeListener);
+        backdrop.parentProperty().addListener((obs, oldParent, newParent) -> {
+            if (newParent == null) {
+                rootPane.widthProperty().removeListener(sizeListener);
+                rootPane.heightProperty().removeListener(sizeListener);
+            }
+        });
+
         // Consome cliques de mouse para não atingir elementos subjacentes.
         backdrop.addEventHandler(MouseEvent.ANY, MouseEvent::consume);
         backdrop.addEventFilter(KeyEvent.KEY_PRESSED, event -> {

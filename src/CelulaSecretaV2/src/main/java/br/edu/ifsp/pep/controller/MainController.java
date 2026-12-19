@@ -524,16 +524,48 @@ public class MainController {
                 cartaSelecionada.getStyleClass().remove("selecionada");
             }
             cartaSelecionada = cartaButton;
-            cartaSelecionada.getStyleClass().add("selecionada");
+            for (int i = 0; i < cartaBotoes.size(); i++) {
+                Button btn = cartaBotoes.get(i);
+                if (btn == cartaSelecionada) {
+                    btn.getStyleClass().remove("guess-mode-dimmed");
+                    btn.getStyleClass().add("selecionada");
+                } else {
+                    btn.getStyleClass().remove("selecionada");
+                    if (!btn.getStyleClass().contains("guess-mode-dimmed")) {
+                        btn.getStyleClass().add("guess-mode-dimmed");
+                    }
+                }
+            }
 
             uiManager.mostrarPainelConfirmacao(
                     (ImageView) cartaButton.getGraphic(),
-                    () -> confirmarPalpite((Carta) cartaSelecionada.getUserData()),
-                    this::restaurarEstadoUIAposModalFase1
+                    () -> {
+                        Carta palpite = (Carta) cartaSelecionada.getUserData();
+                        limparSelecaoCarta();
+                        confirmarPalpite(palpite);
+                    },
+                    () -> {
+                        limparSelecaoCarta();
+                        restaurarEstadoUIAposModalFase1();
+                    }
             );
         } else if (!gameManager.isModoPalpite() && !uiManager.isCartaAnimando(cartaButton)) {
             cartaAtiva[index] = !cartaAtiva[index];
             uiManager.animarCarta(cartaButton, cartaAtiva[index], (Carta) cartaButton.getUserData());
+        }
+    }
+
+    private void limparSelecaoCarta() {
+        if (cartaSelecionada != null) {
+            cartaSelecionada.getStyleClass().remove("selecionada");
+            cartaSelecionada = null;
+        }
+        for (int i = 0; i < cartaBotoes.size(); i++) {
+            Button btn = cartaBotoes.get(i);
+            btn.getStyleClass().remove("selecionada");
+            if (gameManager != null && gameManager.isModoPalpite() && i < cartaAtiva.length && !cartaAtiva[i]) {
+                btn.getStyleClass().remove("guess-mode-dimmed");
+            }
         }
     }
 
@@ -641,6 +673,9 @@ public class MainController {
             return;
         }
         gameManager.alternarModoPalpite();
+        if (!gameManager.isModoPalpite()) {
+            limparSelecaoCarta();
+        }
         uiManager.atualizarModoPalpite(gameManager.isModoPalpite(), cartaBotoes, cartaAtiva);
         if (!gameManager.isModoPalpite()) {
             restaurarEstadoUIAposModalFase1();

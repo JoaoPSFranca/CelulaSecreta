@@ -29,12 +29,30 @@
 }
 
 .card-button.guess-mode-card {
-    -fx-effect: dropshadow(gaussian, white, 15, 0.5, 0, 0);
+    -fx-border-color: #a6d6d2;
+    -fx-border-width: 2.5px;
+    -fx-opacity: 1.0;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 6, 0, 0, 2);
+}
+
+.card-button.guess-mode-card:hover {
+    -fx-border-color: #e2fffb;
+    -fx-border-width: 3px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 8, 0, 0, 3);
+}
+
+.card-button.guess-mode-dimmed {
+    -fx-opacity: 0.42;
+    -fx-border-color: #4b5f5b;
+    -fx-border-width: 1.5px;
+    -fx-effect: none;
 }
 
 .card-button.selecionada {
-    -fx-effect: dropshadow(gaussian, #f0e68c, 20, 0.8, 0, 0);
-    -fx-border-color: #f0e68c;
+    -fx-opacity: 1.0;
+    -fx-border-color: #e8c574;
+    -fx-border-width: 3.5px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.55), 10, 0, 0, 3);
 }
 
 /* Dica discreta acima do grid */
@@ -102,16 +120,16 @@
     -fx-border-color: #a0d4c8;
 }
 
-/* Destaque real quando o modo palpite está ativo */
+/* Destaque elegante quando o modo palpite está ativo */
 #btnPalpitar.active {
-    -fx-background-color: #f0e68c;
+    -fx-background-color: #e8c574;
     -fx-text-fill: #24302d;
     -fx-border-color: #31413d;
-    -fx-effect: dropshadow(gaussian, rgba(240,230,140,0.65), 12, 0.4, 0, 0);
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 8, 0, 0, 2);
 }
 
 #btnPalpitar.active:hover {
-    -fx-background-color: #e6d86e;
+    -fx-background-color: #d9b562;
     -fx-text-fill: #1b2422;
 }
 
@@ -351,6 +369,85 @@
     -fx-border-radius: 10;
     -fx-background-radius: 10;
     -fx-padding: 12;
+}
+
+/* ============ TABPANE ESCURO DO GLOSSÁRIO ============ */
+.glossary-tabs {
+    -fx-background-color: transparent;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-tab-min-height: 36px;
+}
+
+.glossary-tabs > .tab-header-area {
+    -fx-padding: 4 4 0 4;
+}
+
+.glossary-tabs > .tab-header-area > .tab-header-background {
+    -fx-background-color: #263431;
+    -fx-border-color: transparent transparent #4b5f5b transparent;
+    -fx-border-width: 0 0 1.5 0;
+}
+
+.glossary-tabs > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: #293734;
+    -fx-background-insets: 0 6 0 0;
+    -fx-background-radius: 10 10 0 0;
+    -fx-border-color: #4b5f5b #4b5f5b transparent #4b5f5b;
+    -fx-border-width: 1.5 1.5 0 1.5;
+    -fx-border-radius: 10 10 0 0;
+    -fx-border-insets: 0 6 0 0;
+    -fx-padding: 8 20 8 20;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.glossary-tabs > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: #3a4e49;
+}
+
+.glossary-tabs > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: #a6d6d2;
+    -fx-border-color: #a6d6d2 #a6d6d2 transparent #a6d6d2;
+}
+
+.glossary-tabs > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-text-fill: #cfe4df;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.glossary-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: #1f2b28;
+}
+
+.glossary-tabs > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.glossary-tabs > .tab-header-area > .control-buttons-tab {
+    -fx-background-color: #263431;
+}
+
+.glossary-tabs > .tab-content-area {
+    -fx-background-color: #31413d;
+    -fx-border-color: transparent #4b5f5b #4b5f5b #4b5f5b;
+    -fx-border-width: 0 1 1 1;
+    -fx-border-radius: 0 0 10 10;
+    -fx-background-radius: 0 0 10 10;
+    -fx-padding: 4;
+}
+
+.modal-scroll {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 6;
+}
+
+.modal-scroll > .viewport {
+    -fx-background-color: #31413d;
 }
 
 .tutorial-section-title {

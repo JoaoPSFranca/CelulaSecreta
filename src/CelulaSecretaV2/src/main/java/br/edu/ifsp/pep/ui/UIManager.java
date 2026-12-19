@@ -522,14 +522,16 @@ public class UIManager {
         double zoomW = zoomContainer.getWidth() > 0 ? zoomContainer.getWidth() : ZOOM_WIDTH;
         double zoomH = zoomContainer.getHeight() > 0 ? zoomContainer.getHeight() : ZOOM_HEIGHT;
 
-        Bounds boundsBotao = cartaButton.localToScene(cartaButton.getBoundsInLocal());
-        Bounds boundsRoot = rootPane.localToScene(rootPane.getBoundsInLocal());
+        Bounds boundsBotao = rootPane.sceneToLocal(cartaButton.localToScene(cartaButton.getBoundsInLocal()));
+        if (boundsBotao == null) {
+            return;
+        }
 
-        double relX = boundsBotao.getMinX() - boundsRoot.getMinX() + (boundsBotao.getWidth() - zoomW) / 2.0;
+        double relX = boundsBotao.getMinX() + (boundsBotao.getWidth() - zoomW) / 2.0;
         double offset = 12.0;
         double relY = (row <= 1)
-                ? (boundsBotao.getMaxY() - boundsRoot.getMinY() + offset)
-                : (boundsBotao.getMinY() - boundsRoot.getMinY() - zoomH - offset);
+                ? (boundsBotao.getMaxY() + offset)
+                : (boundsBotao.getMinY() - zoomH - offset);
 
         double maxX = Math.max(8.0, rootPane.getWidth() - zoomW - 8.0);
         double maxY = Math.max(8.0, rootPane.getHeight() - zoomH - 8.0);
@@ -582,15 +584,19 @@ public class UIManager {
             btnPerguntar.setDisable(true);
 
             for (int i = 0; i < cartaBotoes.size(); i++) {
+                Button btn = cartaBotoes.get(i);
+                btn.getStyleClass().removeAll("guess-mode-card", "guess-mode-dimmed", "selecionada");
                 if (i < cartaAtiva.length && !cartaAtiva[i]) {
-                    cartaBotoes.get(i).getStyleClass().add("guess-mode-card");
+                    btn.getStyleClass().add("guess-mode-card");
+                } else {
+                    btn.getStyleClass().add("guess-mode-dimmed");
                 }
             }
         } else {
             btnPalpitar.setText("Palpitar");
             btnPalpitar.getStyleClass().remove("active");
             for (Button cartaBtn : cartaBotoes) {
-                cartaBtn.getStyleClass().removeAll("guess-mode-card", "selecionada");
+                cartaBtn.getStyleClass().removeAll("guess-mode-card", "guess-mode-dimmed", "selecionada");
             }
         }
     }

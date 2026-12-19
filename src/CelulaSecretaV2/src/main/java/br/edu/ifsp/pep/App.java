@@ -12,9 +12,13 @@ import br.edu.ifsp.pep.ui.UIAlert;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -24,10 +28,10 @@ import java.util.Objects;
 
 public class App extends Application {
 
-    private static final double INITIAL_WIDTH = 1366;
-    private static final double INITIAL_HEIGHT = 768;
-    private static final double MIN_WIDTH = 1100;
-    private static final double MIN_HEIGHT = 680;
+    private static final double LOGICAL_WIDTH = 1366;
+    private static final double LOGICAL_HEIGHT = 768;
+    private static final double MIN_WIDTH = 960;
+    private static final double MIN_HEIGHT = 600;
     private static final String STYLESHEET_PATH = "/css/Style.css";
 
     private Stage primaryStage;
@@ -39,16 +43,22 @@ public class App extends Application {
     public void start(Stage stage) throws Exception {
         this.primaryStage = stage;
 
-        Scene menuScene = loadMenuScene();
+        Rectangle2D visual = Screen.getPrimary().getVisualBounds();
+        double initialW = Math.min(LOGICAL_WIDTH, visual.getWidth());
+        double initialH = Math.min(LOGICAL_HEIGHT, visual.getHeight());
+
+        Scene menuScene = loadMenuScene(initialW, initialH);
         Image icone = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/images/icon.png")));
 
         stage.getIcons().add(icone);
         stage.setTitle("Célula Secreta");
         stage.setScene(menuScene);
-        stage.setWidth(INITIAL_WIDTH);
-        stage.setHeight(INITIAL_HEIGHT);
-        stage.setMinWidth(MIN_WIDTH);
-        stage.setMinHeight(MIN_HEIGHT);
+        stage.setWidth(initialW);
+        stage.setHeight(initialH);
+        stage.setMinWidth(Math.min(MIN_WIDTH, visual.getWidth()));
+        stage.setMinHeight(Math.min(MIN_HEIGHT, visual.getHeight()));
+        stage.setX(visual.getMinX() + (visual.getWidth() - initialW) / 2.0);
+        stage.setY(visual.getMinY() + (visual.getHeight() - initialH) / 2.0);
         stage.setResizable(true);
 
         stage.setOnCloseRequest(event -> {
@@ -59,21 +69,61 @@ public class App extends Application {
         stage.show();
     }
 
-    private Scene loadMenuScene() throws IOException {
+    private Scene loadMenuScene(double width, double height) throws IOException {
         URL fxmlUrl = Objects.requireNonNull(getClass().getResource("/fxml/menu_inicial.fxml"),
                 "Recurso /fxml/menu_inicial.fxml não encontrado");
         FXMLLoader menuLoader = new FXMLLoader(fxmlUrl);
-        Scene menuScene = new Scene(menuLoader.load(), INITIAL_WIDTH, INITIAL_HEIGHT);
-        applyStylesheet(menuScene);
+        StackPane menuLogicalRoot = menuLoader.load();
+        Scene menuScene = createResponsiveScene(menuLogicalRoot, "menu-root", width, height);
 
         MenuInicialController menuController = menuLoader.getController();
         menuController.setGameSetupListener(this::startMainGame);
-        menuController.setGlossarioAction(() -> {
-            if (menuScene.getRoot() instanceof StackPane menuRoot) {
-                GlossarioModal.exibir(menuRoot, glossarioService, cartasCatalogo);
-            }
-        });
+        menuController.setGlossarioAction(() -> GlossarioModal.exibir(menuLogicalRoot, glossarioService, cartasCatalogo));
         return menuScene;
+    }
+
+    /**
+     * Mantém o canvas lógico 1366×768 centrado e em escala 1:1 em telas >= 1366×768,
+     * reduzindo proporcionalmente apenas quando a janela atual é menor.
+     */
+    private Scene createResponsiveScene(Region logicalRoot, String backdropStyleClass, double width, double height) {
+        logicalRoot.setMinSize(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        logicalRoot.setPrefSize(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        logicalRoot.setMaxSize(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        StackPane viewportRoot = new StackPane(logicalRoot);
+        viewportRoot.setAlignment(Pos.CENTER);
+        viewportRoot.getStyleClass().add(backdropStyleClass);
+
+        Runnable updateScale = () -> {
+            double vw = viewportRoot.getWidth();
+            double vh = viewportRoot.getHeight();
+            if (vw <= 0 || vh <= 0) {
+                return;
+            }
+            double scale = Math.min(1.0, Math.min(vw / LOGICAL_WIDTH, vh / LOGICAL_HEIGHT));
+            logicalRoot.setScaleX(scale);
+            logicalRoot.setScaleY(scale);
+        };
+        viewportRoot.widthProperty().addListener((obs, o, n) -> updateScale.run());
+        viewportRoot.heightProperty().addListener((obs, o, n) -> updateScale.run());
+
+        Scene scene = new Scene(viewportRoot, Math.max(width, 1), Math.max(height, 1));
+        applyStylesheet(scene);
+        Platform.runLater(updateScale);
+        return scene;
+    }
+
+    private double currentSceneWidth() {
+        return (primaryStage != null && primaryStage.getScene() != null && primaryStage.getScene().getWidth() > 0)
+                ? primaryStage.getScene().getWidth()
+                : LOGICAL_WIDTH;
+    }
+
+    private double currentSceneHeight() {
+        return (primaryStage != null && primaryStage.getScene() != null && primaryStage.getScene().getHeight() > 0)
+                ? primaryStage.getScene().getHeight()
+                : LOGICAL_HEIGHT;
     }
 
     private void applyStylesheet(Scene scene) {
@@ -90,8 +140,8 @@ public class App extends Application {
             URL fxmlUrl = Objects.requireNonNull(getClass().getResource("/fxml/main.fxml"),
                     "Recurso /fxml/main.fxml não encontrado");
             FXMLLoader fxmlLoader = new FXMLLoader(fxmlUrl);
-            Scene scene = new Scene(fxmlLoader.load(), INITIAL_WIDTH, INITIAL_HEIGHT);
-            applyStylesheet(scene);
+            StackPane gameLogicalRoot = fxmlLoader.load();
+            Scene scene = createResponsiveScene(gameLogicalRoot, "game-root", currentSceneWidth(), currentSceneHeight());
 
             mainController = fxmlLoader.getController();
             mainController.setReturnToMenuCallback(this::returnToMenu);
@@ -124,7 +174,7 @@ public class App extends Application {
                 mainController = null;
             }
 
-            primaryStage.setScene(loadMenuScene());
+            primaryStage.setScene(loadMenuScene(currentSceneWidth(), currentSceneHeight()));
             primaryStage.show();
         } catch (Exception e) {
             System.err.println("Erro ao voltar para o menu: " + e.getMessage());

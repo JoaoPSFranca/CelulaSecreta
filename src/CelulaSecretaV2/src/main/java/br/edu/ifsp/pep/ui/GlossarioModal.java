@@ -50,6 +50,7 @@ public final class GlossarioModal {
         titulo.getStyleClass().add("modal-title");
 
         TabPane tabs = new TabPane();
+        tabs.getStyleClass().add("glossary-tabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
@@ -79,7 +80,7 @@ public final class GlossarioModal {
 
         ScrollPane scroll = new ScrollPane(listBox);
         scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: transparent; -fx-padding: 6;");
+        scroll.getStyleClass().add("modal-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         CategoriaEstrutura[] selected = {null};
@@ -175,7 +176,7 @@ public final class GlossarioModal {
 
         ScrollPane scroll = new ScrollPane(listBox);
         scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: transparent; -fx-padding: 6;");
+        scroll.getStyleClass().add("modal-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         String[] selectedReino = {null};
