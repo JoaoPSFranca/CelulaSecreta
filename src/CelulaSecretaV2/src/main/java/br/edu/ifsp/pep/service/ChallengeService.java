@@ -9,7 +9,7 @@ import java.util.List;
 public class ChallengeService {
 
     /**
-     * Carrega todos os 40 desafios disponíveis no banco de questões.
+     * Carrega todos os 39 desafios disponíveis no banco de questões.
      * @return Lista contendo todos os desafios disponíveis
      */
     public List<ChallengeItem> carregarDesafios() {
@@ -30,9 +30,9 @@ public class ChallengeService {
 
         // ============ COMPLEXO DE GOLGI ============
         desafios.add(new ChallengeItem(3,
-                "Qual organela é responsável pela modificação de proteínas através da glicosilação?",
-                "Mitocôndria",
-                List.of("Retículo Endoplasmático", "Mitocôndria", "Ribossomo", "Lisossomo")
+                "Qual organela modifica, empacota e endereça proteínas (incluindo etapas finais de glicosilação)?",
+                "Complexo de Golgi",
+                List.of("Complexo de Golgi", "Mitocôndria", "Ribossomo", "Lisossomo")
         ));
 
         desafios.add(new ChallengeItem(4,
@@ -94,9 +94,9 @@ public class ChallengeService {
         ));
 
         desafios.add(new ChallengeItem(13,
-                "Assinale a alternativa que contém a organela responsável pela degradação do etanol:",
-                "Retículo Endoplasmático Liso",
-                List.of("Lisossomo", "Retículo Endoplasmático Liso", "Mitocôndria", "Complexo de Golgi")
+                "Além do retículo endoplasmático liso, qual organela participa da degradação do etanol (via catalase) no fígado?",
+                "Peroxissomo",
+                List.of("Lisossomo", "Peroxissomo", "Mitocôndria", "Complexo de Golgi")
         ));
 
         desafios.add(new ChallengeItem(14,
@@ -114,8 +114,8 @@ public class ChallengeService {
 
         desafios.add(new ChallengeItem(16,
                 "Além da produção de ATP, qual função a mitocôndria NÃO realiza?",
-                "Síntese de proteínas",
-                List.of("Homeostase do cálcio", "Apoptose", "Síntese de proteínas", "Geração de espécies reativas de oxigênio")
+                "Fotossíntese",
+                List.of("Homeostase do cálcio", "Apoptose", "Fotossíntese", "Geração de espécies reativas de oxigênio")
         ));
 
         // ============ CITOESQUELETO ============
@@ -126,15 +126,15 @@ public class ChallengeService {
         ));
 
         desafios.add(new ChallengeItem(18,
-                "Qual componente do citoesqueleto é responsável por transmitir força mecânica e manter a forma da célula?",
-                "Filamentos Intermediários",
-                List.of("Filamentos de actina", "Microtúbulos", "Filamentos Intermediários", "Microfilamentos")
+                "Qual componente do citoesqueleto é especializado em resistir a tensões mecânicas na célula?",
+                "Filamentos intermediários",
+                List.of("Filamentos de actina (microfilamentos)", "Microtúbulos", "Filamentos intermediários", "Centríolos")
         ));
 
         desafios.add(new ChallengeItem(19,
-                "Qual estrutura forma o fuso mitótico durante a divisão celular?",
+                "Qual componente do citoesqueleto constitui diretamente as fibras do fuso mitótico durante a divisão celular?",
                 "Microtúbulos",
-                List.of("Filamentos de actina", "Filamentos intermediários", "Microtúbulos", "Centríolos")
+                List.of("Filamentos de actina", "Filamentos intermediários", "Microtúbulos", "Lisossomos")
         ));
 
         desafios.add(new ChallengeItem(20,
@@ -172,19 +172,19 @@ public class ChallengeService {
         desafios.add(new ChallengeItem(25,
                 "Qual estrutura permite a troca citoplasmática entre células vegetais vizinhas?",
                 "Plasmodesmos",
-                List.of("Junções comunicantes", "Desmossomos", "Tight junctions", "Plasmodesmos")
+                List.of("Junções comunicantes", "Desmossomos", "Tight junctions (Junções estreitas)", "Plasmodesmos")
         ));
 
         desafios.add(new ChallengeItem(26,
                 "Qual junção liga células adjacentes garantindo que órgãos como pele e coração permaneçam conectados?",
                 "Desmossomos",
-                List.of("Tight junctions", "Junções comunicantes", "Desmossomos", "Plasmodesmos")
+                List.of("Tight junctions (Junções estreitas)", "Junções comunicantes", "Desmossomos", "Plasmodesmos")
         ));
 
         desafios.add(new ChallengeItem(27,
                 "Qual estrutura forma canais entre células animais permitindo transporte de íons e água?",
                 "Junções comunicantes",
-                List.of("Tight junctions", "Desmossomos", "Junções comunicantes", "Plasmodesmos")
+                List.of("Tight junctions (Junções estreitas)", "Desmossomos", "Junções comunicantes", "Plasmodesmos")
         ));
 
         // ============ SINAPSE E JUNÇÃO NEUROMUSCULAR ============
@@ -204,7 +204,7 @@ public class ChallengeService {
         desafios.add(new ChallengeItem(30,
                 "Qual é a unidade contrátil básica do tecido muscular?",
                 "Sarcômero",
-                List.of("Miofibrilha", "Sarcômero", "Actina", "Miosina")
+                List.of("Miofibrila", "Sarcômero", "Actina", "Miosina")
         ));
 
         desafios.add(new ChallengeItem(31,
@@ -215,21 +215,21 @@ public class ChallengeService {
 
         // ============ CLOROPLASTO ============
         desafios.add(new ChallengeItem(32,
-                "Qual organela é exclusiva de células vegetais e realiza a fotossíntese?",
+                "Qual organela realiza a fotossíntese em células vegetais e algas (eucariontes fotossintetizantes)?",
                 "Cloroplasto",
                 List.of("Mitocôndria", "Cloroplasto", "Vacúolo", "Peroxissomo")
         ));
 
         desafios.add(new ChallengeItem(33,
-                "A fotossíntese converte energia luminosa em qual produto energético principal?",
+                "Na fotossíntese, a energia luminosa é usada para produzir qual açúcar simples como fonte principal de energia química?",
                 "Glicose",
-                List.of("ATP", "Glicose", "Amido", "Oxigênio")
+                List.of("Ácido lático", "Glicose", "Celulose", "Oxigênio")
         ));
 
         desafios.add(new ChallengeItem(34,
-                "Além da fotossíntese, o cloroplasto também é local para biossíntese de:",
+                "Além da fotossíntese, o cloroplasto também participa da biossíntese de:",
                 "Ácidos graxos e aminoácidos",
-                List.of("Proteínas e lipídeos", "Ácidos graxos e aminoácidos", "DNA e RNA", "Carboidratos e vitaminas")
+                List.of("Quitina e queratina", "Ácidos graxos e aminoácidos", "Insulina e glucagon", "Hemoglobina e anticorpos")
         ));
 
         // ============ VACÚOLO ============
@@ -254,16 +254,16 @@ public class ChallengeService {
 
         // ============ HEMIFUSOMA (DESCOBERTA RECENTE) ============
         desafios.add(new ChallengeItem(38,
-                "Qual organela descoberta em 2025 pode ser responsável pela reciclagem de proteínas e membranas?",
+                "Qual organela recém-descrita em 2025 foi associada à triagem e reciclagem de cargas e membranas celulares?",
                 "Hemifusoma",
                 List.of("Autofagossomo", "Hemifusoma", "Endossomo", "Fagossomo")
         ));
 
         // ============ QUESTÃO GERAL ============
         desafios.add(new ChallengeItem(39,
-                "Qual processo celular programado está relacionado com a função dos lisossomos?",
-                "Apoptose",
-                List.of("Mitose", "Meiose", "Apoptose", "Citocinese")
+                "Qual processo de autodigestão celular está diretamente relacionado à ação das enzimas dos lisossomos?",
+                "Autólise",
+                List.of("Mitose", "Meiose", "Autólise", "Citocinese")
         ));
 
         return desafios;
@@ -277,9 +277,25 @@ public class ChallengeService {
      * @return Lista contendo os desafios aleatórios selecionados
      */
     public List<ChallengeItem> obterDesafiosAleatorios(int quantidade) {
+        if (quantidade <= 0) {
+            throw new IllegalArgumentException("A quantidade de desafios deve ser maior que zero.");
+        }
         List<ChallengeItem> desafios = carregarDesafios();
         Collections.shuffle(desafios);
-        return new ArrayList<>(desafios.subList(0, Math.min(quantidade, desafios.size())));
+        int limite = Math.min(quantidade, desafios.size());
+        List<ChallengeItem> selecionados = new ArrayList<>(limite);
+        for (int i = 0; i < limite; i++) {
+            ChallengeItem item = desafios.get(i);
+            List<String> opcoesEmbaralhadas = new ArrayList<>(item.opcoes());
+            Collections.shuffle(opcoesEmbaralhadas);
+            selecionados.add(new ChallengeItem(
+                    item.id(),
+                    item.pergunta(),
+                    item.respostaCorreta(),
+                    List.copyOf(opcoesEmbaralhadas)
+            ));
+        }
+        return selecionados;
     }
 
     /**
