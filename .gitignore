@@ -25,3 +25,12 @@ replay_pid*
 
 # Planejamento, regras e documentacao interna local
 docs-internos/
+
+# Build, IDE e arquivos gerados
+target/
+out/
+.idea/
+*.iml
+dependency-reduced-pom.xml
+.vscode/
+.DS_Store
