@@ -59,8 +59,5 @@ public class OpponentAI implements Opponent {
         this.cartasCandidatas = cartasCandidatas.stream()
                 .filter(carta -> pergunta.testar(carta) == resposta)
                 .collect(Collectors.toList());
-
-        System.out.println("Oponente agora acha que restam " + cartasCandidatas.size() + " cartas candidatas.");
-        cartasCandidatas.forEach(c -> System.out.println("- " + c.getNome())); // Para depuração
     }
 }
