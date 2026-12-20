@@ -7,6 +7,8 @@
     <p>
         <a href="PrivacyPolicy/privacy_policy.html">Política de Privacidade</a> •
         <a href="LICENSE">Licença MIT</a> •
+        <a href="docs/PROTOCOLO_JSON.md">Protocolo JSON</a> •
+        <a href="docs/GUIA_TI_ESCOLAS.md">Guia TI Escolas</a> •
         <a href="https://github.com/JoaoPSFranca/CelulaSecreta">Repositório</a>
     </p>
 </div>
@@ -17,7 +19,7 @@
 - [Função Pedagógica](#função-pedagógica)
 - [Funcionalidades Principais (v4.2.0)](#funcionalidades-principais-v420)
 - [Como Jogar](#como-jogar)
-- [Modos de Jogo e Rede](#modos-de-jogo-e-rede)
+- [Multiplayer (Relay WebSocket + Modo Local)](#multiplayer-relay-websocket--modo-local)
 - [Pré-requisitos e Execução](#pré-requisitos-e-execução)
 - [Como Gerar a Documentação](#como-gerar-a-documentação)
 - [Estrutura do Projeto](#estrutura-do-projeto)
@@ -29,7 +31,7 @@ O **Célula Secreta** é um jogo educativo desktop inspirado na mecânica cláss
 
 Entre os temas abordados estão:
 - Células eucarióticas e procarióticas;
-- Estruturas, organelas e funções celulares (incluindo critérios visuais do que está representado em cada carta);
+- Estruturas, organelas e funções celulares (com critério explícito do que está representado em cada carta);
 - Diferenças morfológicas e fisiológicas entre os cinco reinos;
 - Revisão comentada de questões de biologia celular na Fase 2 (Desafio).
 
@@ -41,18 +43,19 @@ O jogo coloca o estudante como agente ativo da aprendizagem: a cada rodada, é p
 
 ## Funcionalidades Principais (v4.2.0)
 
-- **Modo Solo (IA local):** partida offline contra uma IA determinística com algoritmo de divisão binária (escolhe perguntas que melhor dividem as cartas candidatas).
-- **Modo Multiplayer Local (LAN/Wi-Fi):** conexão direta entre dois computadores na mesma rede usando código de sala de 6 caracteres.
+- **Modo Solo (IA local):** partida 100% offline contra uma IA determinística com algoritmo de divisão binária.
+- **Modo Multiplayer (WebSocket + Relay Java 21):** conexão apenas de saída (*outbound-only*) por código de sala de 6 caracteres (sem `0/O/1/I`), JSON tipado fechado (`jackson-databind`), reconexão automática em quedas transitórias e validação autoritativa da Fase 2 no servidor. *(Hospedagem pública `wss://` :443 prevista para `R6`; validação atual em ambiente local via `ws://127.0.0.1:8080/ws`.)*
 - **Fase 1 (Tabuleiro — 20 cartas × 39 perguntas):**
   - Perguntas com **IDs fixos**, organizadas por **categoria** (`REINO_TIPO`, `ESTRUTURAS_GERAIS`, `ORGANELAS`, `ESPECIFICAS`), com busca textual e filtros na interface;
   - Enunciados explícitos com o critério ***"representado(a) na carta"***, incluindo `Ribossomo`, `Citoplasma` e `DNA`;
   - Ampliação (*zoom*) ao passar o mouse sobre a carta e virada animada para eliminação de opções.
-- **Fase 2 (Desafio — 39 questões em banco, 10 por partida):**
+- **Fase 2 (Desafio — 39 questões em banco único, 10 por partida):**
   - Tela de preparação com opção **Com cronômetro** (modo desafio) ou **Sem cronômetro** (modo estudo);
   - Alternativas embaralhadas automaticamente a cada sorteio;
   - **Revisão pós-jogo** com placar numérico (`X / N` e `%`), alternativa marcada, resposta correta e **explicação biológica** para cada questão.
 - **Tutorial `"Como Jogar"`** acessível diretamente pelo menu inicial.
-- **Glossário integrado:** cobre **58 tokens distintos** de organelas, estruturas e moléculas (além da aba de cartas com descrição, funções, nível de dificuldade e descrição de cada reino), acessível tanto no menu quanto durante a partida.
+- **Glossário integrado (tema escuro):** cobre **58 tokens distintos** de organelas, estruturas e moléculas (além da aba de cartas com descrição, funções, nível de dificuldade e descrição de cada reino), acessível tanto no menu quanto durante a partida.
+- **Layout responsivo:** canvas lógico `1366×768` centrado em telas maiores e adaptado proporcionalmente para telas menores.
 
 ## Como Jogar
 
@@ -66,45 +69,70 @@ O jogo coloca o estudante como agente ativo da aprendizagem: a cada rodada, é p
 
 > **Critério das perguntas da Fase 1:** responda sempre considerando o que está **representado/rotulado na carta** (e não apenas a biologia geral), garantindo consistência nas partidas.
 
-## Modos de Jogo e Rede
+## Multiplayer (Relay WebSocket + Modo Local)
 
-- **Modo Solo:** funciona 100% offline, sem uso de rede.
-- **Multiplayer atual (v4.2.0 — LAN/Wi-Fi):**
-  - Descoberta por código de sala via broadcast **UDP na porta `54322`** (`SO_TIMEOUT` de 8s, espera total de até 10s via `CountDownLatch`);
-  - Comunicação de jogo via **TCP na porta `54321`**;
-  - Em redes escolares com firewall *inbound* restritivo, *client isolation*, VLANs separadas ou NAT, a conexão LAN direta pode ser bloqueada.
-- **Evolução planejada (próxima etapa):** substituição do transporte P2P LAN por arquitetura **cliente-servidor outbound-only via WebSocket (`wss://` na porta `443`) + relay em Java 21 + JSON tipado**, eliminando a necessidade de abrir portas de entrada em laboratórios.
+O projeto adota arquitetura **cliente-servidor outbound-only** via WebSocket e JSON tipado (documentação completa em [docs/PROTOCOLO_JSON.md](docs/PROTOCOLO_JSON.md) e requisitos para escolas em [docs/GUIA_TI_ESCOLAS.md](docs/GUIA_TI_ESCOLAS.md)):
+
+- **Em implementação/validação (`R1–R4`):** protocolo JSON fechado (`celula-secreta-protocol`), micro-servidor relay leve em Java 21 (`celula-secreta-relay` sobre `Java-WebSocket`) e cliente `java.net.http.WebSocket`.
+- **Produção (`R6`, próxima etapa):** publicação do relay atrás de proxy TLS em **`wss://` (porta `443`)**, dispensando qualquer porta de entrada (*inbound*) nos computadores dos alunos.
+- **Modo Solo:** permanece 100% offline.
+
+### Como testar o multiplayer localmente com 2 instâncias
+
+1. Compile os módulos via POM agregador `src/pom.xml`:
+   ```bash
+   cd src
+   mvn test-compile
+   ```
+2. Suba o servidor relay local (`127.0.0.1:8080/ws`, com healthcheck opcional na porta `8081`), a partir da raiz do repositório:
+   ```bash
+   RELAY_HOST=127.0.0.1 RELAY_PORT=8080 RELAY_HEALTH_PORT=8081 \
+     mvn -f src/pom.xml -pl celula-secreta-relay exec:java -Dexec.mainClass=br.edu.ifsp.pep.relay.RelayMain
+   ```
+   *(Requer `exec-maven-plugin` disponível no Maven, ou execute `br.edu.ifsp.pep.relay.RelayMain` diretamente pela IDE/classpath com `celula-secreta-relay`, `celula-secreta-protocol`, `jackson-*`, `Java-WebSocket` e `slf4j-simple`.)*
+3. Em dois terminais separados, inicie duas instâncias do cliente JavaFX apontando para o relay local (o padrão de desenvolvimento já é `ws://127.0.0.1:8080/ws`):
+   ```bash
+   cd src/CelulaSecretaV2
+   CELULASECRETA_RELAY_URL=ws://127.0.0.1:8080/ws mvn javafx:run
+   ```
+4. Em uma instância, clique em **Criar Sala** e copie o código de 6 caracteres; na outra, clique em **Entrar na Sala** e informe o código.
+
+> Para apontar o cliente a um relay interno sem TLS em outro computador da rede local (laboratório offline), configure `CELULASECRETA_RELAY_URL=ws://<ip-local>:8080/ws` e `CELULASECRETA_ALLOW_INSECURE_WS=true` (ou as propriedades JVM `-Dcelulasecreta.relay.url` / `-Dcelulasecreta.relay.allowInsecureWs=true`).
 
 ## Pré-requisitos e Execução
 
 - **JDK 21** (ex.: Eclipse Temurin 21)
 - **Apache Maven 3.9+** (recomendado usar `mvn` do sistema; o wrapper `./mvnw` em `src/CelulaSecretaV2/` ainda aponta para Maven `3.8.5`)
 
-Executar a partir do módulo Maven `src/CelulaSecretaV2/`:
-
 ```bash
-cd src/CelulaSecretaV2
-
-# Compilar código e testes
+# Compilar todos os módulos (protocol, relay e cliente JavaFX)
+cd src
 mvn test-compile
 
-# Executar o jogo
+# Executar testes (requer maven-surefire-plugin/surefire-junit-platform no cache Maven)
+mvn test
+
+# Executar o cliente desktop
+cd CelulaSecretaV2
 mvn javafx:run
 
-# Empacotar Fat JAR (específico do sistema operacional em que foi compilado)
+# Empacotar Fat JAR do cliente (específico do SO em que foi compilado)
 mvn package
 ```
 
-> **Nota sobre o Fat JAR:** o `maven-shade-plugin` embute os binários nativos do JavaFX apenas da plataforma onde o build é executado (Windows, Linux ou macOS). Para distribuição final multiplataforma, recomenda-se gerar imagens nativas via `jlink`/`jpackage`.
+> **Nota sobre o Fat JAR / `jlink`:** o `maven-shade-plugin` embute os binários nativos do JavaFX apenas da plataforma onde o build é executado. Para distribuição final multiplataforma, recomenda-se gerar imagens nativas via `jlink`/`jpackage` (incluindo `jdk.crypto.ec` em `<jlinkModules>` para TLS 1.3).
 
 ## Como Gerar a Documentação
 
-1. **Catálogos e Glossário em Markdown (`docs/`):** gerados diretamente a partir dos serviços (`CartaService`, `PerguntaService`, `ChallengeService` e `GlossarioService`) pela classe `br.edu.ifsp.pep.docs.GameDocsGenerator` em `src/test/`, mantendo fonte única de verdade:
-   - `docs/CATALOGO_CARTAS.md`
-   - `docs/CATALOGO_PERGUNTAS.md`
-   - `docs/CATALOGO_DESAFIOS.md` *(contém gabarito — material para professores/desenvolvedores)*
-   - `docs/GLOSSARIO.md`
-2. **Javadoc (perfil Maven opcional `-Pdocs`):**
+1. **Catálogos e Glossário em Markdown (`docs/`):** gerados diretamente a partir dos serviços (`CartaService`, `PerguntaService`, `ChallengeService` e `GlossarioService`) pela classe `br.edu.ifsp.pep.docs.GameDocsGenerator` em `src/CelulaSecretaV2/src/test/`:
+   - [docs/CATALOGO_CARTAS.md](docs/CATALOGO_CARTAS.md)
+   - [docs/CATALOGO_PERGUNTAS.md](docs/CATALOGO_PERGUNTAS.md)
+   - [docs/CATALOGO_DESAFIOS.md](docs/CATALOGO_DESAFIOS.md) *(contém gabarito — material para professores/desenvolvedores)*
+   - [docs/GLOSSARIO.md](docs/GLOSSARIO.md)
+2. **Documentação de Rede e TI:**
+   - [docs/PROTOCOLO_JSON.md](docs/PROTOCOLO_JSON.md) — especificação completa do envelope, payloads, `ErrorCode`, reconexão e validação autoritativa.
+   - [docs/GUIA_TI_ESCOLAS.md](docs/GUIA_TI_ESCOLAS.md) — guia rápido de 1 página para equipes de TI escolares.
+3. **Javadoc (perfil Maven opcional `-Pdocs`):**
 
 ```bash
 cd src/CelulaSecretaV2
@@ -117,21 +145,26 @@ mvn -Pdocs javadoc:javadoc
 
 ```text
 CelulaSecreta/
-├── src/CelulaSecretaV2/            # Módulo principal Maven (Java 21 + JavaFX 21)
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/br/edu/ifsp/pep/
-│       │   ├── App.java / Launcher.java
-│       │   ├── controller/         # MainController, MenuInicialController
-│       │   ├── logic/              # GameManager, Opponent, OpponentAI, AcaoOponente
-│       │   ├── model/              # Carta, Pergunta, Reino, Equipe, ChallengeItem, OrganelaInfo...
-│       │   ├── network/            # Rede LAN atual (TCP 54321 / UDP 54322)
-│       │   ├── service/            # CartaService, PerguntaService, ChallengeService, GlossarioService
-│       │   ├── ui/                 # UIManager, UIAlert, GlossarioModal, ClipboardUtils
-│       │   └── utills/             # DTOs de partida, desafio e revisão
-│       ├── main/resources/         # fxml/, css/, images/ (63 PNGs), META-INF/
-│       └── test/java/              # Testes JUnit 5 e GameDocsGenerator
-├── PrivacyPolicy/                  # Política de Privacidade (HTML)
+├── src/
+│   ├── pom.xml                     # POM agregador Maven (v4.2.0)
+│   ├── celula-secreta-protocol/    # Protocolo JSON fechado (Jackson), NetEnvelope e ChallengeValidator
+│   ├── celula-secreta-relay/       # Micro-servidor WebSocket leve em Java 21 (Java-WebSocket)
+│   └── CelulaSecretaV2/            # Cliente desktop (Java 21 + JavaFX 21)
+│       ├── pom.xml
+│       └── src/
+│           ├── main/java/br/edu/ifsp/pep/
+│           │   ├── App.java / Launcher.java
+│           │   ├── controller/     # MainController, MenuInicialController
+│           │   ├── logic/          # GameManager, Opponent, OpponentAI, AcaoOponente
+│           │   ├── model/          # Carta, Pergunta, Reino, Equipe, ChallengeItem, OrganelaInfo...
+│           │   ├── network/        # ConnectionState, NetConfig, ReconnectPolicy, transporte WS
+│           │   ├── service/        # CartaService, PerguntaService, ChallengeService, GlossarioService
+│           │   ├── ui/             # UIManager, UIAlert, GlossarioModal, ClipboardUtils
+│           │   └── utills/         # DTOs de partida, desafio e revisão
+│           ├── main/resources/     # fxml/, css/, images/ (63 PNGs), META-INF/
+│           └── test/java/          # Testes JUnit 5 e GameDocsGenerator
+├── docs/                           # Catálogos gerados, protocolo JSON e guia para TI escolar
+├── PrivacyPolicy/                  # Política de Privacidade (HTML — atualização pós-relay prevista para R5/R6)
 ├── img/                            # Arquivos-fonte de arte (PSD/SVG/JPG/PNG)
 ├── Perguntas.txt                   # Referência sincronizada das 39 perguntas (Fase 1)
 ├── Alteracoes_Bolsa.txt            # Pendências históricas (reconexão e portabilidade)
@@ -140,5 +173,5 @@ CelulaSecreta/
 
 ## Privacidade e Licença
 
-- Consulte a [Política de Privacidade](PrivacyPolicy/privacy_policy.html) (nenhum dado pessoal é coletado; dados de partida existem apenas em memória).
+- Consulte a [Política de Privacidade](PrivacyPolicy/privacy_policy.html) *(a revisão referente à arquitetura de relay `wss://` será publicada na etapa `R5/R6`)*.
 - Distribuído sob a licença **MIT** — veja [LICENSE](LICENSE).
