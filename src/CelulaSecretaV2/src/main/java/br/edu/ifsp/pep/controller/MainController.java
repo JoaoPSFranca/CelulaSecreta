@@ -421,7 +421,8 @@ public class MainController {
                 gameManager.setMyTurn(false);
                 uiManager.updateUIForTurnState(false, false);
             }
-            case NetPayload.GuessCard guess -> processarPalpiteRecebido(guess.guessedCartaId());
+            case NetPayload.GuessCard guess ->
+                    processarPalpiteRecebido(guess.guessedCartaId(), guess.guesserSecretCartaId());
             case NetPayload.GuessResult result -> {
                 aguardandoResultadoPalpite = false;
                 Carta cartaOponente = buscarCartaPorId(result.defenderSecretCartaId());
@@ -458,15 +459,11 @@ public class MainController {
                 );
             }
             case NetPayload.ChallengeCancel ignored -> {
-                uiManager.fecharConviteDesafio();
-                uiManager.fecharPreparacaoDesafio();
-                uiManager.fecharAguardando();
                 challengeRequestEnviado = false;
-                if (desafioEmAndamento) {
-                    pararDesafioPorAbort();
-                    painelDesafio.setVisible(false);
-                    painelDesafio.setManaged(false);
-                }
+                pararDesafioPorAbort();
+                painelDesafio.setVisible(false);
+                painelDesafio.setManaged(false);
+                uiManager.fecharTodosModaisDesafio();
                 showAlertAndCallback(
                         "Desafio Cancelado",
                         "O oponente cancelou o Desafio.",
@@ -518,7 +515,7 @@ public class MainController {
         }
     }
 
-    private void processarPalpiteRecebido(int guessedCartaId) {
+    private void processarPalpiteRecebido(int guessedCartaId, int guesserSecretCartaId) {
         Carta palpiteRecebido = buscarCartaPorId(guessedCartaId);
         if (palpiteRecebido == null) {
             return;
@@ -527,16 +524,25 @@ public class MainController {
         boolean oponenteAcertou = gameManager.verificarPalpite(palpiteRecebido, false);
 
         Carta minhaCartaSecreta = gameManager.getSuaEquipe().getCartaSecreta();
-        // GuessCard não transporta guesserSecretCartaId; usamos guessedCartaId para cumprir > 0 sem vazar carta errada.
         sendGameSafely(
-                new NetPayload.GuessResult(oponenteAcertou, guessedCartaId, minhaCartaSecreta.getId(), guessedCartaId),
+                new NetPayload.GuessResult(oponenteAcertou, guessedCartaId, minhaCartaSecreta.getId(), guesserSecretCartaId),
                 null,
                 null,
                 "Não foi possível enviar o resultado do palpite."
         );
 
-        // Quando o oponente acerta, o defensor não possui o ID secreto do oponente neste protocolo (evita exibir carta incorreta).
-        encerrarFase1(!oponenteAcertou, null);
+        if (oponenteAcertou) {
+            Carta cartaAtacante = buscarCartaPorId(guesserSecretCartaId);
+            Equipe equipeOponente = null;
+            if (cartaAtacante != null) {
+                gameManager.getEquipeOponente().setCartaSecreta(cartaAtacante);
+                equipeOponente = new Equipe("Equipe Oponente");
+                equipeOponente.setCartaSecreta(cartaAtacante);
+            }
+            encerrarFase1(false, equipeOponente);
+        } else {
+            encerrarFase1(true, null);
+        }
     }
 
     private Carta buscarCartaPorId(int id) {
@@ -705,8 +711,9 @@ public class MainController {
         }
         aguardandoResultadoPalpite = true;
         uiManager.bloquearAcoesFase1();
+        Carta minhaCarta = gameManager.getSuaEquipe().getCartaSecreta();
         sendGameSafely(
-                new NetPayload.GuessCard(palpite.getId()),
+                new NetPayload.GuessCard(palpite.getId(), minhaCarta.getId()),
                 () -> {
                     uiManager.addSystemMessage("Palpite enviado! Aguardando resultado...");
                     uiManager.addSystemMessage("Você palpitou: " + palpite.getNome());
@@ -866,13 +873,17 @@ public class MainController {
     // --- Fase 2 (Desafio) ---
 
     private void iniciarDesafio() {
+        boolean isSolo = gameMode == GameMode.SINGLE_PLAYER;
         uiManager.exibirPreparacaoDesafio(
                 true,
                 true,
+                isSolo,
+                3,
                 TOTAL_QUESTOES_DESAFIO,
-                cronometrado -> {
-                    if (gameMode == GameMode.SINGLE_PLAYER) {
-                        List<ChallengeItem> sorteados = challengeService.obterDesafiosAleatorios(TOTAL_QUESTOES_DESAFIO);
+                (cronometrado, dificuldadeMax) -> {
+                    if (isSolo) {
+                        List<ChallengeItem> sorteados = challengeService.obterDesafiosAleatorios(
+                                TOTAL_QUESTOES_DESAFIO, dificuldadeMax);
                         List<ChallengeQuestion> publicas = sorteados.stream().map(ChallengeQuestion::from).toList();
                         iniciarDesafioComPerguntas(publicas, cronometrado, sorteados);
                     } else {

@@ -44,6 +44,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public class UIManager {
@@ -445,10 +446,28 @@ public class UIManager {
                                         int totalQuestoes,
                                         Consumer<Boolean> onComecar,
                                         Runnable onVoltar) {
+        exibirPreparacaoDesafio(
+                podeEscolherCronometro,
+                cronometroPadrao,
+                false,
+                3,
+                totalQuestoes,
+                (cronometrado, ignoredDiff) -> onComecar.accept(cronometrado),
+                onVoltar
+        );
+    }
+
+    public void exibirPreparacaoDesafio(boolean podeEscolherCronometro,
+                                        boolean cronometroPadrao,
+                                        boolean podeEscolherDificuldade,
+                                        int dificuldadePadrao,
+                                        int totalQuestoes,
+                                        BiConsumer<Boolean, Integer> onComecar,
+                                        Runnable onVoltar) {
         VBox card = new VBox(16);
         card.getStyleClass().add("modal-card");
         card.setAlignment(Pos.CENTER);
-        card.setMaxSize(580, Region.USE_PREF_SIZE);
+        card.setMaxSize(640, Region.USE_PREF_SIZE);
 
         Label titulo = new Label("Preparar para a Fase 2");
         titulo.getStyleClass().add("modal-title");
@@ -461,7 +480,38 @@ public class UIManager {
         info.getStyleClass().add("modal-subtitle");
         info.setWrapText(true);
         info.setTextAlignment(TextAlignment.CENTER);
-        info.setMaxWidth(500);
+        info.setMaxWidth(540);
+
+        int[] dificuldadeSelecionada = {Math.max(1, Math.min(3, dificuldadePadrao))};
+        VBox dificuldadeBox = new VBox(8);
+        dificuldadeBox.setAlignment(Pos.CENTER);
+        dificuldadeBox.setVisible(podeEscolherDificuldade);
+        dificuldadeBox.setManaged(podeEscolherDificuldade);
+        if (podeEscolherDificuldade) {
+            Label diffLabel = new Label("Dificuldade das questões:");
+            diffLabel.getStyleClass().add("modal-subtitle");
+
+            FlowPane diffChips = new FlowPane(8, 8);
+            diffChips.setAlignment(Pos.CENTER);
+            Button chipBasico = createFilterChip("Básico (Nível 1)", dificuldadeSelecionada[0] == 1);
+            Button chipInter = createFilterChip("Até Intermediário (Níveis 1–2)", dificuldadeSelecionada[0] == 2);
+            Button chipCompleto = createFilterChip("Completo (Níveis 1–3)", dificuldadeSelecionada[0] == 3);
+
+            chipBasico.setOnAction(e -> {
+                dificuldadeSelecionada[0] = 1;
+                updateChipSelection(diffChips, chipBasico);
+            });
+            chipInter.setOnAction(e -> {
+                dificuldadeSelecionada[0] = 2;
+                updateChipSelection(diffChips, chipInter);
+            });
+            chipCompleto.setOnAction(e -> {
+                dificuldadeSelecionada[0] = 3;
+                updateChipSelection(diffChips, chipCompleto);
+            });
+            diffChips.getChildren().addAll(chipBasico, chipInter, chipCompleto);
+            dificuldadeBox.getChildren().addAll(diffLabel, diffChips);
+        }
 
         CheckBox chkCronometro = new CheckBox("Ativar cronômetro (modo desafio)");
         chkCronometro.setSelected(cronometroPadrao);
@@ -493,7 +543,7 @@ public class UIManager {
         HBox botoes = new HBox(15, btnComecar, btnVoltar);
         botoes.setAlignment(Pos.CENTER);
 
-        card.getChildren().addAll(titulo, info, chkCronometro, modoNota, botoes);
+        card.getChildren().addAll(titulo, info, dificuldadeBox, chkCronometro, modoNota, botoes);
 
         StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_PREPARACAO_DESAFIO_ID, card, () -> {
             if (onVoltar != null) {
@@ -503,7 +553,7 @@ public class UIManager {
 
         btnComecar.setOnAction(e -> {
             UIAlert.fecharModal(rootPane, backdrop);
-            onComecar.accept(chkCronometro.isSelected());
+            onComecar.accept(chkCronometro.isSelected(), dificuldadeSelecionada[0]);
         });
         btnVoltar.setOnAction(e -> {
             UIAlert.fecharModal(rootPane, backdrop);
