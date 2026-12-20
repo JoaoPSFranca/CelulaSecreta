@@ -113,4 +113,34 @@ class CartaPerguntaServiceTest {
         assertNotEquals(p1, null);
         assertEquals(1, new HashSet<>(List.of(p1, p1Clone)).size());
     }
+
+    @Test
+    void matchingDeTokensDeveSerExatoENormalizadoSemSubstringAmbigua() {
+        var reino = cartas.get(0).getReino();
+        Carta soNucleolo = new Carta(901, "Ficticia1", "Img", "Desc", true, 1, reino,
+                List.of(), List.of(), List.of("nucleolo"));
+        Carta tokenFalso = new Carta(902, "Ficticia2", "Img", "Desc", true, 1, reino,
+                List.of(), List.of(), List.of("nucleo_falso", "reticulo_falso", "vacuolo_estranho"));
+        Carta normalizada = new Carta(903, "Ficticia3", "Img", "Desc", true, 1, reino,
+                List.of(" eucarionte "), List.of(), List.of("  MITOCONDRIA "));
+
+        Pergunta p1 = perguntas.stream().filter(p -> p.getId() == 1).findFirst().orElseThrow();
+        Pergunta p6 = perguntas.stream().filter(p -> p.getId() == 6).findFirst().orElseThrow();
+        Pergunta p7 = perguntas.stream().filter(p -> p.getId() == 7).findFirst().orElseThrow();
+        Pergunta p12 = perguntas.stream().filter(p -> p.getId() == 12).findFirst().orElseThrow();
+        Pergunta p13 = perguntas.stream().filter(p -> p.getId() == 13).findFirst().orElseThrow();
+        Pergunta p16 = perguntas.stream().filter(p -> p.getId() == 16).findFirst().orElseThrow();
+        Pergunta p30 = perguntas.stream().filter(p -> p.getId() == 30).findFirst().orElseThrow();
+
+        assertTrue(p16.testar(soNucleolo));
+        assertTrue(!p6.testar(soNucleolo), "nucleolo não deve casar por substring com a pergunta de núcleo (P6).");
+
+        assertTrue(!p6.testar(tokenFalso), "nucleo_falso não deve casar por substring com P6.");
+        assertTrue(!p30.testar(tokenFalso), "nucleo_falso não deve casar por substring com P30.");
+        assertTrue(!p12.testar(tokenFalso), "reticulo_falso não deve casar por substring com P12.");
+        assertTrue(!p13.testar(tokenFalso), "vacuolo_estranho não deve casar por substring com P13.");
+
+        assertTrue(p1.testar(normalizada), "Propriedade deve ignorar espaços e maiúsculas.");
+        assertTrue(p7.testar(normalizada), "Token de organela deve ignorar espaços e maiúsculas.");
+    }
 }
