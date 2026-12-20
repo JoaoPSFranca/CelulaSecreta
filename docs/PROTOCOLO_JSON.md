@@ -68,7 +68,7 @@ Todas as mensagens trocadas entre cliente e relay são encapsuladas em `NetEnvel
 |---|---|---|---|
 | `ASK_QUESTION` | `AskQuestion` | `perguntaId` (`>0`), `perguntaTexto` | Usa ID fixo de `PerguntaService` (`1..39`). |
 | `ANSWER_QUESTION` | `AnswerQuestion` | `perguntaId` (`>0`), `resposta` (`boolean`) | Resposta `"Sim"` / `"Não"`. |
-| `GUESS_CARD` | `GuessCard` | `guessedCartaId` (`>0`) | Palpite de carta da Fase 1. |
+| `GUESS_CARD` | `GuessCard` | `guessedCartaId` (`>0`), `guesserSecretCartaId` (`>0`) | Palpite de carta da Fase 1; inclui a carta secreta de quem palpita para que o defensor veja a carta do atacante na derrota (evitando fallback no 4º campo de `GuessResult`). |
 | `GUESS_RESULT` | `GuessResult` | `acertou`, `guessedCartaId`, `defenderSecretCartaId`, `guesserSecretCartaId` | Encerra a Fase 1 (`PHASE1_FINISHED`). |
 | `CHALLENGE_REQUEST` | `ChallengeRequest` | `cronometrado` | Solicita início da Fase 2. |
 | `CHALLENGE_ACCEPT` | `ChallengeAccept` | `cronometrado` | Aceita convite da Fase 2. |

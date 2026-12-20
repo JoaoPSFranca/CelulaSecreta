@@ -129,6 +129,16 @@ mvn package
    - [docs/CATALOGO_PERGUNTAS.md](docs/CATALOGO_PERGUNTAS.md)
    - [docs/CATALOGO_DESAFIOS.md](docs/CATALOGO_DESAFIOS.md) *(contém gabarito — material para professores/desenvolvedores)*
    - [docs/GLOSSARIO.md](docs/GLOSSARIO.md)
+
+   Para regenerá-los via CLI a partir da raiz do repositório (após `mvn -f src/pom.xml test-compile`):
+
+   ```bash
+   # Linux / macOS (no Windows, troque ':' por ';' e '$HOME' por '%USERPROFILE%')
+   java -cp "src/CelulaSecretaV2/target/classes:src/CelulaSecretaV2/target/test-classes:src/celula-secreta-protocol/target/classes:$HOME/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.23.1/jackson-databind-2.23.1.jar:$HOME/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.23.1/jackson-core-2.23.1.jar:$HOME/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar" \
+     br.edu.ifsp.pep.docs.GameDocsGenerator
+   ```
+
+   *(Opcional: passe um diretório de saída como primeiro argumento `args[0]`.)*
 2. **Documentação de Rede e TI:**
    - [docs/PROTOCOLO_JSON.md](docs/PROTOCOLO_JSON.md) — especificação completa do envelope, payloads, `ErrorCode`, reconexão e validação autoritativa.
    - [docs/GUIA_TI_ESCOLAS.md](docs/GUIA_TI_ESCOLAS.md) — guia rápido de 1 página para equipes de TI escolares.
