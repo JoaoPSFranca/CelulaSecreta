@@ -175,7 +175,7 @@ CelulaSecreta/
 │           └── test/java/          # Testes JUnit 5 e GameDocsGenerator
 ├── docs/                           # Catálogos gerados, protocolo JSON e guia para TI escolar
 ├── PrivacyPolicy/                  # Política de Privacidade (HTML — atualização pós-relay prevista para R5/R6)
-├── img/                            # Arquivos-fonte de arte (PSD/SVG/JPG/PNG)
+├── assets-design/                  # Arquivos-fonte de arte (PSD/SVG/JPG/ícones — ver assets-design/README.md)
 ├── Perguntas.txt                   # Referência sincronizada das 39 perguntas (Fase 1)
 ├── Alteracoes_Bolsa.txt            # Pendências históricas (reconexão e portabilidade)
 └── LICENSE                         # Licença MIT
