@@ -1,148 +1,216 @@
 package br.edu.ifsp.pep.network;
 
+import br.edu.ifsp.pep.protocol.ErrorCode;
+import br.edu.ifsp.pep.protocol.NetEnvelope;
+import br.edu.ifsp.pep.protocol.NetPayload;
 import javafx.application.Platform;
-import javafx.concurrent.Task;
 
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.net.*;
+import java.time.Duration;
+import java.util.Objects;
 import java.util.function.Consumer;
 
+/**
+ * Fachada de rede sobre {@link GameTransport} (por padrão {@link RelayWebSocketTransport}).
+ * Encaminha todos os callbacks de {@link TransportListener} para a JavaFX Application Thread.
+ */
 public class NetworkManager {
-    private static final int PORT = 54321; // Porta de comunicação
 
-    private Socket socket;
-    private ServerSocket serverSocket;
-    private ObjectOutputStream out;
-    private ObjectInputStream in;
-    private Thread listeningThread;
-    private volatile boolean isConnected = false;
+    private final GameTransport transport;
+    private final Consumer<Runnable> uiDispatcher;
+    private volatile TransportListener listener;
 
-    private Consumer<Object> onMessageReceived;
-
-    public void setOnMessageReceived(Consumer<Object> onMessageReceived) {
-        this.onMessageReceived = onMessageReceived;
+    public NetworkManager() {
+        this(new RelayWebSocketTransport(NetConfig.fromEnvironment()), Platform::runLater);
     }
 
-    // Metodo para o Host: cria um servidor e espera o cliente
-    public void hostGame() throws Exception {
-        System.out.println("Modo Host: Aguardando conexão do cliente...");
-        serverSocket = new ServerSocket(PORT);
-        this.socket = serverSocket.accept(); // Linha bloqueante: espera a conexão
-        System.out.println("Cliente conectado: " + socket.getInetAddress().getHostAddress());
-        isConnected = true;
-        initializeStreams();
+    public NetworkManager(GameTransport transport) {
+        this(transport, Platform::runLater);
     }
 
-    // Metodo para o Cliente: conecta a um servidor existente
-    public void joinGame(String ipAddress) throws Exception {
-        System.out.println("Modo Cliente: Conectando ao host " + ipAddress + "...");
-        this.socket = new Socket();
-        this.socket.connect(new InetSocketAddress(ipAddress, PORT), 5000);
-        System.out.println("Conectado com sucesso!");
-        isConnected = true;
-        initializeStreams();
+    public NetworkManager(GameTransport transport, Consumer<Runnable> uiDispatcher) {
+        this.transport = Objects.requireNonNull(transport, "transport não pode ser nulo.");
+        this.uiDispatcher = Objects.requireNonNull(uiDispatcher, "uiDispatcher não pode ser nulo.");
+        this.transport.setListener(new UiBridgingListener());
     }
 
-    private void initializeStreams() throws Exception {
-        // Importante: O OutputStream deve ser criado PRIMEIRO
-        this.out = new ObjectOutputStream(socket.getOutputStream());
-        this.in = new ObjectInputStream(socket.getInputStream());
+    public void setListener(TransportListener listener) {
+        this.listener = listener;
     }
 
-    public void send(Object object) throws Exception {
-        if (out != null) {
-            out.writeObject(object);
-            out.flush();
-        }
+    public void hostRoom() {
+        transport.hostRoom();
     }
 
-    public void startListening() {
-        Task<Void> listeningTask = new Task<>() {
-            @Override
-            protected Void call() throws Exception {
-                if (in == null) return null;
-
-                try {
-                    while (isConnected && socket != null && socket.isConnected()) {
-                        Object receivedObject = in.readObject();
-
-                        // Usa o callback para notificar o MainController
-                        // Platform.runLater garante que o código do callback rode na UI thread
-                        if (onMessageReceived != null) {
-                            Platform.runLater(() -> onMessageReceived.accept(receivedObject));
-                        }
-                    }
-                } catch (Exception e) {
-                    System.out.println("Conexão perdida: " + e.getMessage());
-                    // Podería usar o callback para notificar a UI sobre a desconexão
-                } finally {
-                    isConnected = false;
-                }
-                return null;
-            }
-        };
-
-        listeningThread = new Thread(listeningTask);
-        listeningThread.setDaemon(true);
-        listeningThread.start();
+    public void joinRoom(String roomCode) {
+        transport.joinRoom(roomCode);
     }
 
-    /**
-     * Encerra a conexão de rede e fecha todos os recursos
-     */
+    public void sendGame(NetPayload payload) {
+        transport.sendGame(payload);
+    }
+
+    public void disconnect(String reason) {
+        transport.disconnect(reason);
+    }
+
     public void shutdown() {
-        System.out.println("Encerrando conexão de rede...");
-        isConnected = false;
-
-        // Fechar thread de escuta
-        if (listeningThread != null && listeningThread.isAlive()) {
-            listeningThread.interrupt();
-            try {
-                listeningThread.join(2000); // Aguarda até 2 segundos
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-
-        // Fechar streams
-        try {
-            if (in != null) in.close();
-        } catch (Exception e) {
-            System.err.println("Erro ao fechar InputStream: " + e.getMessage());
-        }
-
-        try {
-            if (out != null) out.close();
-        } catch (Exception e) {
-            System.err.println("Erro ao fechar OutputStream: " + e.getMessage());
-        }
-
-        // Fechar socket cliente
-        try {
-            if (socket != null && !socket.isClosed()) {
-                socket.close();
-            }
-        } catch (Exception e) {
-            System.err.println("Erro ao fechar Socket: " + e.getMessage());
-        }
-
-        // Fechar server socket
-        try {
-            if (serverSocket != null && !serverSocket.isClosed()) {
-                serverSocket.close();
-            }
-        } catch (Exception e) {
-            System.err.println("Erro ao fechar ServerSocket: " + e.getMessage());
-        }
-
-        System.out.println("Conexão de rede encerrada.");
+        this.listener = null;
+        transport.close();
     }
 
-    /**
-     * Verifica se está conectado
-     */
+    public void close() {
+        shutdown();
+    }
+
+    public ConnectionState getState() {
+        return transport.getState();
+    }
+
+    public String getRole() {
+        return transport.getRole();
+    }
+
+    public String getRoomCode() {
+        return transport.getRoomCode();
+    }
+
     public boolean isConnected() {
-        return isConnected && socket != null && socket.isConnected();
+        return transport.getState() == ConnectionState.CONNECTED;
+    }
+
+    private void dispatch(Runnable action) {
+        uiDispatcher.accept(action);
+    }
+
+    private final class UiBridgingListener implements TransportListener {
+        @Override
+        public void onStateChanged(ConnectionState state) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onStateChanged(state);
+                }
+            });
+        }
+
+        @Override
+        public void onRoomCreated(String roomCode, String contentVersion, int ttlSeconds) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onRoomCreated(roomCode, contentVersion, ttlSeconds);
+                }
+            });
+        }
+
+        @Override
+        public void onPeerJoined(String role, String roomCode) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onPeerJoined(role, roomCode);
+                }
+            });
+        }
+
+        @Override
+        public void onRoomReady(String startingRole, String roomCode) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onRoomReady(startingRole, roomCode);
+                }
+            });
+        }
+
+        @Override
+        public void onGameMessage(NetEnvelope envelope) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onGameMessage(envelope);
+                }
+            });
+        }
+
+        @Override
+        public void onReconnecting(int attempt, Duration nextDelay) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onReconnecting(attempt, nextDelay);
+                }
+            });
+        }
+
+        @Override
+        public void onReconnected(String role) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onReconnected(role);
+                }
+            });
+        }
+
+        @Override
+        public void onPeerReconnecting(String role, int graceSeconds) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onPeerReconnecting(role, graceSeconds);
+                }
+            });
+        }
+
+        @Override
+        public void onPeerReconnected(String role) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onPeerReconnected(role);
+                }
+            });
+        }
+
+        @Override
+        public void onPeerDisconnected(String role, String reason) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onPeerDisconnected(role, reason);
+                }
+            });
+        }
+
+        @Override
+        public void onResyncRequired(String reason) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onResyncRequired(reason);
+                }
+            });
+        }
+
+        @Override
+        public void onDisconnected(String reason) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onDisconnected(reason);
+                }
+            });
+        }
+
+        @Override
+        public void onError(ErrorCode code, String message) {
+            dispatch(() -> {
+                TransportListener l = listener;
+                if (l != null) {
+                    l.onError(code, message);
+                }
+            });
+        }
     }
 }

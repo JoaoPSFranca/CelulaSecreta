@@ -4,7 +4,6 @@ import br.edu.ifsp.pep.controller.MainController;
 import br.edu.ifsp.pep.controller.MenuInicialController;
 import br.edu.ifsp.pep.model.Carta;
 import br.edu.ifsp.pep.network.GameSetup;
-import br.edu.ifsp.pep.network.RoomServer;
 import br.edu.ifsp.pep.service.CartaService;
 import br.edu.ifsp.pep.service.GlossarioService;
 import br.edu.ifsp.pep.ui.GlossarioModal;
@@ -194,8 +193,6 @@ public class App extends Application {
             if (mainController != null) {
                 mainController.cleanup();
                 mainController = null;
-            } else {
-                RoomServer.shutdown();
             }
         } catch (Exception e) {
             System.err.println("Erro durante encerramento: " + e.getMessage());

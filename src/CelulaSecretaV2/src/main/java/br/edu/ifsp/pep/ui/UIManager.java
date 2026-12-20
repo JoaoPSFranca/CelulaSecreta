@@ -55,6 +55,7 @@ public class UIManager {
     private static final String MODAL_CONVITE_DESAFIO_ID = "conviteDesafioModal";
     private static final String MODAL_AGUARDANDO_ID = "aguardandoModal";
     private static final String MODAL_FIM_DESAFIO_ID = "fimDesafioModal";
+    private static final String MODAL_RECONEXAO_ID = "reconexaoModal";
 
     private static final String FLIPPING_KEY = "card.flipping";
     private static final double CARD_FIT_WIDTH = 104;
@@ -607,6 +608,7 @@ public class UIManager {
         UIAlert.fecharModal(rootPane, MODAL_CONVITE_DESAFIO_ID);
         UIAlert.fecharModal(rootPane, MODAL_AGUARDANDO_ID);
         UIAlert.fecharModal(rootPane, MODAL_FIM_DESAFIO_ID);
+        UIAlert.fecharModal(rootPane, MODAL_RECONEXAO_ID);
         this.resultadoFinalLabel = null;
     }
 
@@ -697,7 +699,10 @@ public class UIManager {
         titulo.getStyleClass().add("modal-title");
 
         int percentual = totalPerguntas == 0 ? 0 : (int) Math.round((acertos * 100.0) / totalPerguntas);
-        Label placarDestaque = new Label(acertos + " / " + totalPerguntas + " (" + percentual + "%)");
+        String placarTexto = (revisao == null || revisao.isEmpty())
+                ? "Aguardando resultado..."
+                : acertos + " / " + totalPerguntas + " (" + percentual + "%)";
+        Label placarDestaque = new Label(placarTexto);
         placarDestaque.getStyleClass().add("score-highlight");
 
         String tempoTexto = (cronometrado && tempoSegundos != null)
@@ -713,9 +718,21 @@ public class UIManager {
 
         VBox reviewList = new VBox(10);
         reviewList.setFillWidth(true);
-        for (int i = 0; i < revisao.size(); i++) {
-            ChallengeReviewItem r = revisao.get(i);
-            reviewList.getChildren().add(buildReviewCard(i + 1, r));
+        if (revisao == null || revisao.isEmpty()) {
+            Label aguardando = new Label("O placar, o gabarito e as explicações serão liberados assim que o oponente concluir as questões.");
+            aguardando.getStyleClass().add("modal-subtitle");
+            aguardando.setWrapText(true);
+            aguardando.setTextAlignment(TextAlignment.CENTER);
+            aguardando.setMaxWidth(640);
+            VBox waitBox = new VBox(14, new ProgressIndicator(), aguardando);
+            waitBox.setAlignment(Pos.CENTER);
+            waitBox.setStyle("-fx-padding: 36;");
+            reviewList.getChildren().add(waitBox);
+        } else {
+            for (int i = 0; i < revisao.size(); i++) {
+                ChallengeReviewItem r = revisao.get(i);
+                reviewList.getChildren().add(buildReviewCard(i + 1, r));
+            }
         }
 
         ScrollPane scroll = new ScrollPane(reviewList);
@@ -823,7 +840,45 @@ public class UIManager {
         UIAlert.fecharModal(rootPane, MODAL_PREPARACAO_DESAFIO_ID);
     }
 
-    public void exibirConviteDesafio(Runnable onAceitar, Runnable onRecusar) {
+    public void exibirStatusConexao(String titulo, String mensagem, Runnable onCancelar) {
+        VBox card = new VBox(16);
+        card.getStyleClass().add("modal-card");
+        card.setAlignment(Pos.CENTER);
+        card.setMaxSize(480, Region.USE_PREF_SIZE);
+
+        Label tituloLabel = new Label(titulo);
+        tituloLabel.getStyleClass().add("modal-title");
+        tituloLabel.setWrapText(true);
+
+        Label msgLabel = new Label(mensagem);
+        msgLabel.getStyleClass().add("modal-subtitle");
+        msgLabel.setWrapText(true);
+        msgLabel.setTextAlignment(TextAlignment.CENTER);
+        msgLabel.setMaxWidth(420);
+
+        ProgressIndicator pi = new ProgressIndicator();
+
+        Button btnCancelar = new Button("Voltar ao Menu");
+        btnCancelar.getStyleClass().add("menu-button-secondary");
+        btnCancelar.setStyle("-fx-padding: 8 28 8 28;");
+
+        card.getChildren().addAll(tituloLabel, pi, msgLabel, btnCancelar);
+
+        StackPane backdrop = UIAlert.mostrarModal(rootPane, MODAL_RECONEXAO_ID, card, onCancelar);
+        btnCancelar.setOnAction(e -> {
+            UIAlert.fecharModal(rootPane, backdrop);
+            if (onCancelar != null) {
+                onCancelar.run();
+            }
+        });
+        Platform.runLater(btnCancelar::requestFocus);
+    }
+
+    public void fecharStatusConexao() {
+        UIAlert.fecharModal(rootPane, MODAL_RECONEXAO_ID);
+    }
+
+    public void exibirConviteDesafio(boolean cronometrado, Runnable onAceitar, Runnable onRecusar) {
         UIAlert.fecharModal(rootPane, MODAL_FIM_DE_JOGO_ID);
 
         VBox convitePane = new VBox(18);
@@ -834,11 +889,14 @@ public class UIManager {
         Label titulo = new Label("Convite para Desafio!");
         titulo.getStyleClass().add("modal-title");
 
-        Label sub = new Label("O oponente quer participar da Fase 2. Você aceita o desafio?");
+        String modoTxt = cronometrado
+                ? "Modo: Com cronômetro (empates decididos pelo menor tempo)."
+                : "Modo: Estudo sem cronômetro.";
+        Label sub = new Label("O oponente quer participar da Fase 2. Você aceita o desafio?\n\n" + modoTxt);
         sub.getStyleClass().add("modal-subtitle");
         sub.setWrapText(true);
         sub.setTextAlignment(TextAlignment.CENTER);
-        sub.setMaxWidth(400);
+        sub.setMaxWidth(410);
 
         Button btnAceitar = new Button("Aceitar");
         btnAceitar.getStyleClass().add("round-button");

@@ -1,14 +1,10 @@
 package br.edu.ifsp.pep.controller;
 
-import br.edu.ifsp.pep.network.GameMode;
 import br.edu.ifsp.pep.network.GameSetup;
-import br.edu.ifsp.pep.network.NetworkUtils;
-import br.edu.ifsp.pep.network.RoomCodeGenerator;
-import br.edu.ifsp.pep.network.RoomServer;
+import br.edu.ifsp.pep.protocol.ProtocolConstants;
 import br.edu.ifsp.pep.ui.ClipboardUtils;
 import br.edu.ifsp.pep.ui.UIAlert;
 import javafx.application.Platform;
-import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -27,7 +23,8 @@ import java.util.function.UnaryOperator;
 public class MenuInicialController {
 
     private static final String TUTORIAL_MODAL_ID = "tutorialModal";
-    private static final int ROOM_CODE_LENGTH = 6;
+    private static final int ROOM_CODE_LENGTH = ProtocolConstants.ROOM_CODE_LENGTH;
+    private static final String ROOM_CODE_PATTERN = "[" + ProtocolConstants.ROOM_CODE_ALPHABET + "]{" + ROOM_CODE_LENGTH + "}";
 
     @FXML private StackPane rootPane;
     @FXML private VBox menuPrincipal;
@@ -51,7 +48,6 @@ public class MenuInicialController {
 
     private GameSetupListener setupListener;
     private Runnable glossarioAction;
-    private Task<?> connectionTask;
 
     public interface GameSetupListener {
         void onGameSetupComplete(GameSetup setup);
@@ -242,9 +238,8 @@ public class MenuInicialController {
     }
 
     private void startSinglePlayer() {
-        GameSetup setup = new GameSetup(GameMode.SINGLE_PLAYER, null, null);
         if (setupListener != null) {
-            setupListener.onGameSetupComplete(setup);
+            setupListener.onGameSetupComplete(GameSetup.singlePlayer());
         }
     }
 
@@ -254,93 +249,22 @@ public class MenuInicialController {
             showError("Digite o código da sala para continuar.");
             return;
         }
-
-        if (roomCode.length() != ROOM_CODE_LENGTH || !roomCode.matches("[A-Z0-9]{6}")) {
-            showError("Código inválido!\nDeve ter 6 caracteres com letras ou números (ex: AB3X7K).");
+        if (roomCode.length() != ROOM_CODE_LENGTH || !roomCode.matches(ROOM_CODE_PATTERN)) {
+            showError("Código inválido!\nUse 6 caracteres (ex: AB3X7K, sem 0, O, 1 ou I).");
             return;
         }
-
-        showLoadingMenu("Procurando pela sala " + roomCode + "...");
-
-        Task<GameSetup> task = new Task<>() {
-            @Override
-            protected GameSetup call() throws Exception {
-                String hostIp = RoomServer.discoverHostByCode(roomCode);
-                if (hostIp == null) {
-                    throw new IllegalStateException("Sala não encontrada");
-                }
-                return new GameSetup(GameMode.MULTIPLAYER_CLIENT, hostIp, roomCode);
-            }
-        };
-        this.connectionTask = task;
-
-        task.setOnSucceeded(e -> {
-            if (!task.isCancelled() && setupListener != null) {
-                setupListener.onGameSetupComplete(task.getValue());
-            }
-        });
-
-        task.setOnFailed(e -> {
-            if (!task.isCancelled()) {
-                showError("Não foi possível encontrar a sala.\nVerifique o código digitado e se ambos estão na mesma rede.");
-                showMultiplayerMenu();
-            }
-        });
-
-        Thread t = new Thread(task, "menu-join-task");
-        t.setDaemon(true);
-        t.start();
+        if (setupListener != null) {
+            setupListener.onGameSetupComplete(GameSetup.join(roomCode));
+        }
     }
 
     private void hostGame() {
-        showLoadingMenu("Criando sala de jogo...");
-
-        Task<GameSetup> task = new Task<>() {
-            @Override
-            protected GameSetup call() {
-                String localIp = NetworkUtils.detectLocalIPv4();
-                String roomCode = RoomCodeGenerator.generateRoomCode();
-
-                Platform.runLater(() -> showLoadingMenuWithCode("Aguardando jogador...", roomCode));
-                RoomServer.startBroadcastingRoom(roomCode, localIp);
-
-                return new GameSetup(GameMode.MULTIPLAYER_HOST, localIp, roomCode);
-            }
-        };
-        this.connectionTask = task;
-
-        task.setOnSucceeded(e -> {
-            if (!task.isCancelled() && setupListener != null) {
-                setupListener.onGameSetupComplete(task.getValue());
-            }
-        });
-
-        task.setOnFailed(e -> {
-            if (!task.isCancelled()) {
-                showError("Não foi possível criar a sala. Verifique sua conexão de rede e tente novamente.");
-                showMultiplayerMenu();
-            }
-        });
-
-        Thread t = new Thread(task, "menu-host-task");
-        t.setDaemon(true);
-        t.start();
+        if (setupListener != null) {
+            setupListener.onGameSetupComplete(GameSetup.host());
+        }
     }
 
     private void cancelConnection() {
-        if (connectionTask != null && connectionTask.isRunning()) {
-            connectionTask.cancel();
-        }
-        connectionTask = null;
-
-        // Encerra anúncio/descoberta em background para não travar a FX Thread.
-        Thread cleanupThread = new Thread(() -> {
-            RoomServer.stopBroadcastingRoom();
-            RoomServer.stopDiscovery();
-        }, "menu-cancel-cleanup");
-        cleanupThread.setDaemon(true);
-        cleanupThread.start();
-
         showMainMenu();
     }
 
@@ -354,11 +278,6 @@ public class MenuInicialController {
 
     private void sairAplicacao() {
         System.out.println("Saindo da aplicação...");
-        try {
-            RoomServer.shutdown();
-        } catch (Exception e) {
-            System.err.println("Erro ao encerrar RoomServer: " + e.getMessage());
-        }
         Platform.exit();
     }
 }

@@ -8,30 +8,24 @@ import br.edu.ifsp.pep.model.ChallengeItem;
 import br.edu.ifsp.pep.model.Equipe;
 import br.edu.ifsp.pep.model.Pergunta;
 import br.edu.ifsp.pep.model.Turno;
+import br.edu.ifsp.pep.network.ConnectionState;
 import br.edu.ifsp.pep.network.GameMode;
 import br.edu.ifsp.pep.network.GameSetup;
 import br.edu.ifsp.pep.network.NetworkManager;
-import br.edu.ifsp.pep.network.RoomServer;
+import br.edu.ifsp.pep.network.TransportListener;
+import br.edu.ifsp.pep.protocol.ErrorCode;
+import br.edu.ifsp.pep.protocol.NetEnvelope;
+import br.edu.ifsp.pep.protocol.NetPayload;
 import br.edu.ifsp.pep.service.ChallengeService;
 import br.edu.ifsp.pep.service.GlossarioService;
 import br.edu.ifsp.pep.ui.ClipboardUtils;
 import br.edu.ifsp.pep.ui.GlossarioModal;
 import br.edu.ifsp.pep.ui.UIManager;
-import br.edu.ifsp.pep.utills.ChallengeCancel;
-import br.edu.ifsp.pep.utills.ChallengeConfirm;
-import br.edu.ifsp.pep.utills.ChallengeOver;
 import br.edu.ifsp.pep.utills.ChallengeQuestion;
-import br.edu.ifsp.pep.utills.ChallengeRequest;
-import br.edu.ifsp.pep.utills.ChallengeResult;
 import br.edu.ifsp.pep.utills.ChallengeReviewItem;
-import br.edu.ifsp.pep.utills.ChallengeSetup;
-import br.edu.ifsp.pep.utills.GameAborted;
-import br.edu.ifsp.pep.utills.GuessResult;
-import br.edu.ifsp.pep.utills.GuessWithCard;
 import javafx.animation.AnimationTimer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
-import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -48,8 +42,6 @@ import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public class MainController {
 
@@ -88,11 +80,11 @@ public class MainController {
     private ChallengeService challengeService;
     private GlossarioService glossarioService;
     private AnimationTimer challengeTimer;
-    private ExecutorService networkExecutor;
-    private Task<Boolean> connectionTask;
 
     // --- Lifecycle ---
     private volatile boolean disposed = false;
+    private boolean exitAlertShown = false;
+    private boolean matchStarted = false;
     private final List<PauseTransition> pendingTransitions = new ArrayList<>();
 
     // --- Estado da UI ---
@@ -105,14 +97,10 @@ public class MainController {
     private Equipe ultimoOponenteExibido;
 
     // --- Estado do Desafio (Fase 2) ---
-    private ChallengeResult myChallengeResult;
-    private ChallengeResult opponentChallengeResult;
     private boolean desafioFinalizado = false;
     private boolean desafioEmAndamento = false;
     private boolean desafioCronometrado = true;
     private boolean challengeRequestEnviado = false;
-    private boolean desafioAceitoPendente = false;
-    private boolean resultadosProcessados = false;
     private List<ChallengeQuestion> questoesDesafio = List.of();
     private List<ChallengeItem> itensOriginaisDesafio = List.of();
     private List<String> desafioRespostasEscolhidas = new ArrayList<>();
@@ -122,6 +110,7 @@ public class MainController {
 
     // --- Outras variáveis ---
     private Pergunta perguntaAtualDoOponente;
+    private int perguntaAtualIdDoOponente = -1;
     private Runnable returnToMenuCallback;
 
     @FXML
@@ -134,14 +123,11 @@ public class MainController {
 
     public void setupGame(GameSetup setup) {
         this.disposed = false;
+        this.exitAlertShown = false;
+        this.matchStarted = false;
         this.gameMode = setup.mode();
         this.challengeService = new ChallengeService();
         this.glossarioService = new GlossarioService();
-        this.networkExecutor = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "celula-network-io");
-            t.setDaemon(true);
-            return t;
-        });
 
         this.uiManager = new UIManager(
                 rootPane, fase1Pane, cardGrid, chatBox, chatScroll, suaCartaImage,
@@ -152,6 +138,7 @@ public class MainController {
 
         btnCancelarConexao.setOnAction(e -> cancelarConexao());
         btnCancelarDesafio.setOnAction(e -> cancelarDesafio());
+        btnCopiarCodigo.setOnAction(e -> copyRoomCodeToClipboard());
         btnSim.setOnAction(this::onSim);
         btnNao.setOnAction(this::onNao);
         btnPerguntar.setOnAction(this::onPerguntar);
@@ -165,6 +152,7 @@ public class MainController {
                 setLoadingOverlayVisible(false);
                 Opponent oponenteDoJogo = new OpponentAI();
                 this.gameManager = new GameManager(oponenteDoJogo);
+                this.matchStarted = true;
                 initializeGameUI();
             }
             case MULTIPLAYER_HOST, MULTIPLAYER_CLIENT -> setupNetworkGame(setup);
@@ -177,103 +165,229 @@ public class MainController {
     }
 
     private void setupNetworkGame(GameSetup setup) {
-        final NetworkManager nm = new NetworkManager();
-        this.networkManager = nm;
         setLoadingOverlayVisible(true);
+        codigoSalaContainer.setVisible(false);
+        codigoSalaContainer.setManaged(false);
+        loadingLabel.setText(setup.mode() == GameMode.MULTIPLAYER_HOST
+                ? "Conectando ao servidor para criar sala..."
+                : "Conectando à sala " + setup.roomCode() + "...");
 
-        if (setup.mode() == GameMode.MULTIPLAYER_HOST && setup.roomCode() != null) {
-            labelCodigoSala.setText(setup.roomCode());
-            codigoSalaContainer.setVisible(true);
-            codigoSalaContainer.setManaged(true);
-            btnCopiarCodigo.setOnAction(e -> copyRoomCodeToClipboard());
-        } else {
-            codigoSalaContainer.setVisible(false);
-            codigoSalaContainer.setManaged(false);
+        final NetworkManager nm;
+        try {
+            nm = new NetworkManager();
+        } catch (Exception ex) {
+            setLoadingOverlayVisible(false);
+            showFatalExitAlert("Configuração de Rede Inválida",
+                    "Endereço do servidor relay inválido ou inseguro.\nVerifique CELULASECRETA_RELAY_URL e tente novamente.");
+            return;
         }
+        this.networkManager = nm;
+        nm.setListener(createTransportListener(nm));
 
-        Task<Boolean> task = new Task<>() {
+        try {
+            if (setup.mode() == GameMode.MULTIPLAYER_HOST) {
+                nm.hostRoom();
+            } else {
+                nm.joinRoom(setup.roomCode());
+            }
+        } catch (Exception ex) {
+            setLoadingOverlayVisible(false);
+            showFatalExitAlert("Erro de Conexão",
+                    "Não foi possível iniciar a conexão com o servidor. Tente novamente.");
+        }
+    }
+
+    private TransportListener createTransportListener(NetworkManager nm) {
+        return new TransportListener() {
             @Override
-            protected Boolean call() {
-                try {
-                    if (setup.mode() == GameMode.MULTIPLAYER_HOST) {
-                        updateMessage("Aguardando conexão na sala: " + setup.roomCode());
-                        nm.hostGame();
-                    } else {
-                        updateMessage("Conectando à sala " + setup.roomCode() + "...");
-                        nm.joinGame(setup.ipAddress());
-                    }
-                    return Boolean.TRUE;
-                } catch (Exception e) {
-                    updateMessage("Falha na conexão.");
-                    if (!disposed && !isCancelled()) {
-                        e.printStackTrace();
-                    }
-                    return Boolean.FALSE;
+            public void onStateChanged(ConnectionState state) {
+                if (disposed || matchStarted) {
+                    return;
+                }
+                if (state == ConnectionState.CONNECTING) {
+                    loadingLabel.setText(gameMode == GameMode.MULTIPLAYER_HOST
+                            ? "Conectando ao servidor..."
+                            : "Entrando na sala...");
+                }
+            }
+
+            @Override
+            public void onRoomCreated(String roomCode, String contentVersion, int ttlSeconds) {
+                if (disposed) {
+                    return;
+                }
+                labelCodigoSala.setText(roomCode);
+                codigoSalaContainer.setVisible(true);
+                codigoSalaContainer.setManaged(true);
+                loadingLabel.setText("Sala criada! Compartilhe o código e aguarde o oponente.");
+            }
+
+            @Override
+            public void onPeerJoined(String role, String roomCode) {
+                if (disposed) {
+                    return;
+                }
+                loadingLabel.setText("Oponente entrou! Preparando partida...");
+            }
+
+            @Override
+            public void onRoomReady(String startingRole, String roomCode) {
+                if (disposed) {
+                    return;
+                }
+                setLoadingOverlayVisible(false);
+                codigoSalaContainer.setVisible(false);
+                codigoSalaContainer.setManaged(false);
+                uiManager.fecharStatusConexao();
+
+                if (!matchStarted) {
+                    matchStarted = true;
+                    gameManager = new GameManager(null);
+                    initializeGameUI();
+
+                    boolean euComeco = startingRole.equals(nm.getRole());
+                    gameManager.setMyTurn(euComeco);
+                    uiManager.addSystemMessage(euComeco ? "Você começa!" : "Vez do oponente.");
+                    uiManager.updateUIForTurnState(euComeco, false);
+                }
+            }
+
+            @Override
+            public void onGameMessage(NetEnvelope envelope) {
+                if (disposed) {
+                    return;
+                }
+                processReceivedPayload(envelope.payload());
+            }
+
+            @Override
+            public void onReconnecting(int attempt, java.time.Duration nextDelay) {
+                if (disposed) {
+                    return;
+                }
+                uiManager.exibirStatusConexao(
+                        "Reconectando...",
+                        "Conexão instável. Tentativa " + attempt
+                                + " em " + Math.max(1, nextDelay.toSeconds()) + "s...",
+                        () -> notificarEAbandonarPartida("Cancelou durante reconexão")
+                );
+            }
+
+            @Override
+            public void onReconnected(String role) {
+                if (disposed) {
+                    return;
+                }
+                uiManager.fecharStatusConexao();
+                uiManager.addSystemMessage("Conexão restabelecida!");
+            }
+
+            @Override
+            public void onPeerReconnecting(String role, int graceSeconds) {
+                if (disposed) {
+                    return;
+                }
+                uiManager.exibirStatusConexao(
+                        "Oponente Reconectando...",
+                        "O oponente perdeu conexão temporariamente.\nAguardando retorno por até " + graceSeconds + "s.",
+                        () -> notificarEAbandonarPartida("Saiu enquanto o oponente reconectava")
+                );
+            }
+
+            @Override
+            public void onPeerReconnected(String role) {
+                if (disposed) {
+                    return;
+                }
+                uiManager.fecharStatusConexao();
+                uiManager.addSystemMessage("O oponente voltou à partida!");
+            }
+
+            @Override
+            public void onPeerDisconnected(String role, String reason) {
+                if (disposed) {
+                    return;
+                }
+                pararDesafioPorAbort();
+                uiManager.fecharStatusConexao();
+                uiManager.fecharTodosModaisDesafio();
+                showFatalExitAlert("Oponente Desconectado",
+                        "O oponente saiu ou perdeu conexão definitivamente.\nVocê será redirecionado ao menu inicial.");
+            }
+
+            @Override
+            public void onResyncRequired(String reason) {
+                if (disposed) {
+                    return;
+                }
+                pararDesafioPorAbort();
+                uiManager.fecharStatusConexao();
+                uiManager.fecharTodosModaisDesafio();
+                showFatalExitAlert("Sincronização Perdida",
+                        "Não foi possível sincronizar o estado da partida após a reconexão.\nVocê voltará ao menu inicial.");
+            }
+
+            @Override
+            public void onDisconnected(String reason) {
+                if (disposed) {
+                    return;
+                }
+                pararDesafioPorAbort();
+                setLoadingOverlayVisible(false);
+                uiManager.fecharStatusConexao();
+                uiManager.fecharTodosModaisDesafio();
+                showFatalExitAlert("Conexão Encerrada",
+                        "A conexão com o servidor foi encerrada.\nVocê será redirecionado ao menu inicial.");
+            }
+
+            @Override
+            public void onError(ErrorCode code, String message) {
+                if (disposed) {
+                    return;
+                }
+                String amigavel = traduzirErro(code, message);
+                boolean erroFatal = !matchStarted
+                        || code == ErrorCode.ROOM_NOT_FOUND
+                        || code == ErrorCode.ROOM_FULL
+                        || code == ErrorCode.INVALID_TOKEN
+                        || code == ErrorCode.VERSION_MISMATCH;
+                if (erroFatal) {
+                    setLoadingOverlayVisible(false);
+                    uiManager.fecharStatusConexao();
+                    showFatalExitAlert("Erro de Conexão", amigavel);
+                } else {
+                    restaurarEstadoUIAposModalFase1();
+                    showAlert("Aviso", amigavel);
                 }
             }
         };
-        this.connectionTask = task;
+    }
 
-        loadingLabel.textProperty().bind(task.messageProperty());
+    private String traduzirErro(ErrorCode code, String fallback) {
+        if (code == null) {
+            return "Não foi possível completar a comunicação com o servidor.";
+        }
+        return switch (code) {
+            case ROOM_NOT_FOUND -> "Sala não encontrada ou expirada. Confira o código e tente novamente.";
+            case ROOM_FULL -> "Esta sala já está cheia.";
+            case INVALID_TOKEN -> "Sessão expirada ou inválida. Crie ou entre em uma nova sala.";
+            case VERSION_MISMATCH -> "Versão do jogo ou catálogo incompatível com o servidor relay.";
+            case RATE_LIMITED -> "Muitas mensagens enviadas em sequência. Aguarde um instante.";
+            case PAYLOAD_TOO_LARGE -> "Mensagem acima do limite permitido pelo servidor.";
+            case INVALID_STATE -> "Ação indisponível no estado atual da partida.";
+            case INVALID_PAYLOAD -> "Dados inválidos rejeitados pelo servidor.";
+            case INTERNAL_ERROR -> (fallback != null && !fallback.isBlank())
+                    ? "Erro no servidor: " + fallback
+                    : "Erro interno no servidor relay.";
+        };
+    }
 
-        task.setOnSucceeded(event -> {
-            if (disposed || task.isCancelled()) {
-                return;
-            }
-            loadingLabel.textProperty().unbind();
-            setLoadingOverlayVisible(false);
-            codigoSalaContainer.setVisible(false);
-            codigoSalaContainer.setManaged(false);
-
-            boolean success = Boolean.TRUE.equals(task.getValue());
-            if (success) {
-                networkManager.setOnMessageReceived(this::processReceivedMessage);
-                networkManager.startListening();
-
-                // Para o broadcast fora da FX Thread.
-                if (setup.mode() == GameMode.MULTIPLAYER_HOST) {
-                    networkExecutor.execute(RoomServer::stopBroadcastingRoom);
-                }
-
-                this.gameManager = new GameManager(null);
-                initializeGameUI();
-
-                if (setup.mode() == GameMode.MULTIPLAYER_HOST) {
-                    gameManager.setMyTurn(true);
-                    uiManager.addSystemMessage("Você começa.");
-                } else {
-                    gameManager.setMyTurn(false);
-                    uiManager.addSystemMessage("Vez do oponente.");
-                }
-                uiManager.updateUIForTurnState(gameManager.isMyTurn(), false);
-            } else {
-                showAlertAndCallback(
-                        "Erro de Conexão",
-                        "Não foi possível conectar. Verifique o código da sala e se o host está aguardando.",
-                        this::voltarAoMenu
-                );
-            }
-        });
-
-        task.setOnFailed(event -> {
-            if (disposed || task.isCancelled()) {
-                return;
-            }
-            loadingLabel.textProperty().unbind();
-            setLoadingOverlayVisible(false);
-            if (task.getException() != null) {
-                task.getException().printStackTrace();
-            }
-            showAlertAndCallback(
-                    "Erro Crítico de Rede",
-                    "Ocorreu um erro inesperado durante a conexão.",
-                    this::voltarAoMenu
-            );
-        });
-
-        Thread connectionThread = new Thread(task, "main-network-connect");
-        connectionThread.setDaemon(true);
-        connectionThread.start();
+    private void showFatalExitAlert(String title, String message) {
+        if (disposed || exitAlertShown) {
+            return;
+        }
+        exitAlertShown = true;
+        showAlertAndCallback(title, message, this::voltarAoMenu);
     }
 
     private void initializeGameUI() {
@@ -291,122 +405,152 @@ public class MainController {
         }
     }
 
-    private void processReceivedMessage(Object message) {
-        if (disposed) {
-            return;
-        }
-        if (message instanceof Pergunta perguntaRecebida) {
-            this.perguntaAtualDoOponente = perguntaRecebida;
-            uiManager.addChatMessage(perguntaRecebida.getTexto(), false);
-            uiManager.addSystemMessage("Sua vez de responder!");
-            gameManager.setMyTurn(true);
-            uiManager.updateUIForTurnState(true, true);
-        } else if (message instanceof Boolean resposta) {
-            uiManager.addChatMessage(resposta ? "Sim" : "Não", false);
-            uiManager.addSystemMessage("Aguardando a jogada do oponente...");
-            gameManager.setMyTurn(false);
-            uiManager.updateUIForTurnState(false, false);
-        } else if (message instanceof GuessWithCard guessWithCard) {
-            processarPalpiteRecebido(guessWithCard.cartaPalpitada(), guessWithCard.cartaDoPalpitante());
-        } else if (message instanceof Carta palpiteRecebido) {
-            // Compatibilidade com clientes legados até R2.
-            processarPalpiteRecebido(palpiteRecebido, palpiteRecebido);
-        } else if (message instanceof GuessResult resultado) {
-            aguardandoResultadoPalpite = false;
-            gameManager.getEquipeOponente().setCartaSecreta(resultado.suaCartaSecreta());
-            Equipe equipeParaExibir = new Equipe("Equipe Oponente");
-            equipeParaExibir.setCartaSecreta(resultado.suaCartaSecreta());
-            encerrarFase1(resultado.correto(), equipeParaExibir);
-        } else if (message instanceof ChallengeRequest) {
-            if (desafioEmAndamento) {
-                return;
+    private void processReceivedPayload(NetPayload payload) {
+        switch (payload) {
+            case NetPayload.AskQuestion ask -> {
+                this.perguntaAtualIdDoOponente = ask.perguntaId();
+                this.perguntaAtualDoOponente = buscarPerguntaPorId(ask.perguntaId());
+                uiManager.addChatMessage(ask.perguntaTexto(), false);
+                uiManager.addSystemMessage("Sua vez de responder!");
+                gameManager.setMyTurn(true);
+                uiManager.updateUIForTurnState(true, true);
             }
-            if (challengeRequestEnviado) {
-                // Tie-break determinístico: host prevalece e mantém sua solicitação aguardando resposta.
-                if (gameMode == GameMode.MULTIPLAYER_HOST) {
+            case NetPayload.AnswerQuestion answer -> {
+                uiManager.addChatMessage(answer.resposta() ? "Sim" : "Não", false);
+                uiManager.addSystemMessage("Aguardando a jogada do oponente...");
+                gameManager.setMyTurn(false);
+                uiManager.updateUIForTurnState(false, false);
+            }
+            case NetPayload.GuessCard guess -> processarPalpiteRecebido(guess.guessedCartaId());
+            case NetPayload.GuessResult result -> {
+                aguardandoResultadoPalpite = false;
+                Carta cartaOponente = buscarCartaPorId(result.defenderSecretCartaId());
+                if (cartaOponente != null) {
+                    gameManager.getEquipeOponente().setCartaSecreta(cartaOponente);
+                    Equipe equipeParaExibir = new Equipe("Equipe Oponente");
+                    equipeParaExibir.setCartaSecreta(cartaOponente);
+                    encerrarFase1(result.acertou(), equipeParaExibir);
+                } else {
+                    encerrarFase1(result.acertou(), null);
+                }
+            }
+            case NetPayload.ChallengeRequest req -> {
+                if (desafioEmAndamento) {
                     return;
                 }
                 challengeRequestEnviado = false;
                 uiManager.fecharAguardando();
-            } else {
+                uiManager.exibirConviteDesafio(
+                        req.cronometrado(),
+                        () -> aceitarDesafio(req.cronometrado()),
+                        this::recusarDesafio
+                );
+            }
+            case NetPayload.ChallengeDecline ignored -> {
                 uiManager.fecharAguardando();
+                uiManager.fecharConviteDesafio();
+                uiManager.fecharPreparacaoDesafio();
+                challengeRequestEnviado = false;
+                showAlertAndCallback(
+                        "Desafio Recusado",
+                        "O oponente recusou o convite para a Fase 2.",
+                        this::reexibirFimDeJogo
+                );
             }
-            uiManager.exibirConviteDesafio(this::abrirPreparacaoParaAceitar, this::recusarDesafio);
-        } else if (message instanceof ChallengeCancel) {
-            uiManager.fecharConviteDesafio();
-            uiManager.fecharPreparacaoDesafio();
-            uiManager.fecharAguardando();
-            challengeRequestEnviado = false;
-            desafioAceitoPendente = false;
-            if (desafioEmAndamento) {
+            case NetPayload.ChallengeCancel ignored -> {
+                uiManager.fecharConviteDesafio();
+                uiManager.fecharPreparacaoDesafio();
+                uiManager.fecharAguardando();
+                challengeRequestEnviado = false;
+                if (desafioEmAndamento) {
+                    pararDesafioPorAbort();
+                    painelDesafio.setVisible(false);
+                    painelDesafio.setManaged(false);
+                }
+                showAlertAndCallback(
+                        "Desafio Cancelado",
+                        "O oponente cancelou o Desafio.",
+                        this::reexibirFimDeJogo
+                );
+            }
+            case NetPayload.ChallengeSetup setup -> {
+                if (desafioEmAndamento || setup.questoes() == null || setup.questoes().isEmpty()) {
+                    return;
+                }
+                challengeRequestEnviado = false;
+                uiManager.fecharAguardando();
+                uiManager.fecharConviteDesafio();
+                uiManager.fecharPreparacaoDesafio();
+                List<ChallengeQuestion> publicas = setup.questoes().stream()
+                        .map(q -> new ChallengeQuestion(q.id(), q.pergunta(), q.opcoes(), q.topico(), q.dificuldade()))
+                        .toList();
+                iniciarDesafioComPerguntas(publicas, setup.cronometrado(), List.of());
+            }
+            case NetPayload.ChallengeOver over -> {
+                List<ChallengeReviewItem> revisao = over.revisao().stream()
+                        .map(r -> new ChallengeReviewItem(
+                                r.questionId(), r.pergunta(), r.alternativaMarcada(),
+                                r.respostaCorreta(), r.acertou(), r.explicacao()))
+                        .toList();
+                uiManager.exibirFimDesafio(
+                        over.meuAcertos(),
+                        revisao.isEmpty() ? questoesDesafio.size() : revisao.size(),
+                        over.cronometrado(),
+                        over.meuTempoSegundos(),
+                        revisao,
+                        over.mensagemResultado(),
+                        this::voltarAoMenu
+                );
+            }
+            case NetPayload.GameAborted aborted -> {
+                System.out.println("O oponente saiu da partida: " + aborted.motivo());
                 pararDesafioPorAbort();
-                painelDesafio.setVisible(false);
-                painelDesafio.setManaged(false);
+                uiManager.fecharStatusConexao();
+                uiManager.fecharTodosModaisDesafio();
+                showFatalExitAlert(
+                        "Partida Cancelada",
+                        "O oponente saiu da partida.\n\nVocê será redirecionado para o menu inicial."
+                );
             }
-            showAlertAndCallback(
-                    "Convite Cancelado",
-                    "O oponente cancelou a solicitação de Desafio.",
-                    this::reexibirFimDeJogo
-            );
-        } else if (message instanceof ChallengeSetup setup) {
-            if (desafioEmAndamento || !challengeRequestEnviado || setup.perguntas() == null || setup.perguntas().isEmpty()) {
-                return;
+            default -> {
+                // Mensagens de controle/validação exclusivas do servidor são ignoradas no cliente.
             }
-            this.challengeRequestEnviado = false;
-            uiManager.fecharAguardando();
-            iniciarDesafioComPerguntas(setup.perguntas(), setup.cronometrado(), List.of());
-        } else if (message instanceof ChallengeResult resultadoOponente) {
-            this.opponentChallengeResult = resultadoOponente;
-            if (this.myChallengeResult != null) {
-                processarResultados(myChallengeResult, opponentChallengeResult);
-            } else {
-                uiManager.addSystemMessage("Oponente terminou. Continue jogando!");
-            }
-        } else if (message instanceof ChallengeOver(String mensagemResultado)) {
-            uiManager.exibirResultadoFinal(mensagemResultado);
-        } else if (message instanceof ChallengeConfirm(boolean aceito)) {
-            uiManager.fecharAguardando();
-            uiManager.fecharConviteDesafio();
-            uiManager.fecharPreparacaoDesafio();
-            this.challengeRequestEnviado = false;
-            this.desafioAceitoPendente = false;
-            if (!aceito && !desafioEmAndamento) {
-                showAlertAndCallback("Desafio Recusado", "O oponente recusou o desafio.", this::voltarAoMenu);
-            }
-        } else if (message instanceof GameAborted(String reason)) {
-            System.out.println("O oponente saiu da partida: " + reason);
-            desafioAceitoPendente = false;
-            pararDesafioPorAbort();
-            uiManager.fecharAguardando();
-            uiManager.fecharConviteDesafio();
-            uiManager.fecharPreparacaoDesafio();
-            showAlertAndCallback(
-                    "Partida Cancelada",
-                    "O oponente saiu da partida.\n\nVocê será redirecionado para o menu inicial.",
-                    this::voltarAoMenu
-            );
         }
     }
 
-    private void processarPalpiteRecebido(Carta palpiteRecebido, Carta cartaDoOponente) {
+    private void processarPalpiteRecebido(int guessedCartaId) {
+        Carta palpiteRecebido = buscarCartaPorId(guessedCartaId);
+        if (palpiteRecebido == null) {
+            return;
+        }
         uiManager.addSystemMessage("Oponente palpitou: " + palpiteRecebido.getNome());
         boolean oponenteAcertou = gameManager.verificarPalpite(palpiteRecebido, false);
 
         Carta minhaCartaSecreta = gameManager.getSuaEquipe().getCartaSecreta();
-        sendAsync(
-                new GuessResult(oponenteAcertou, minhaCartaSecreta, palpiteRecebido, cartaDoOponente),
+        // GuessCard não transporta guesserSecretCartaId; usamos guessedCartaId para cumprir > 0 sem vazar carta errada.
+        sendGameSafely(
+                new NetPayload.GuessResult(oponenteAcertou, guessedCartaId, minhaCartaSecreta.getId(), guessedCartaId),
+                null,
                 null,
                 "Não foi possível enviar o resultado do palpite."
         );
 
-        if (oponenteAcertou) {
-            // Oponente acertou = jogador perdeu: exibe a carta secreta do oponente.
-            Equipe equipeParaExibir = new Equipe("Equipe Oponente");
-            equipeParaExibir.setCartaSecreta(cartaDoOponente);
-            encerrarFase1(false, equipeParaExibir);
-        } else {
-            encerrarFase1(true, null);
-        }
+        // Quando o oponente acerta, o defensor não possui o ID secreto do oponente neste protocolo (evita exibir carta incorreta).
+        encerrarFase1(!oponenteAcertou, null);
+    }
+
+    private Carta buscarCartaPorId(int id) {
+        return gameManager.getTodasAsCartas().stream()
+                .filter(c -> c.getId() == id)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Pergunta buscarPerguntaPorId(int id) {
+        return gameManager.getBancoDePerguntas().stream()
+                .filter(p -> p.getId() == id)
+                .findFirst()
+                .orElse(null);
     }
 
     private void encerrarFase1(boolean vitoria, Equipe oponenteExibido) {
@@ -424,39 +568,23 @@ public class MainController {
         }
     }
 
-    private void sendAsync(Object message, Runnable onSuccessFx, String errorMessage) {
-        sendAsync(message, onSuccessFx, null, errorMessage);
-    }
-
-    private void sendAsync(Object message, Runnable onSuccessFx, Runnable onErrorFx, String errorMessage) {
+    private void sendGameSafely(NetPayload payload, Runnable onSuccess, Runnable onError, String errorMessage) {
         final NetworkManager nm = this.networkManager;
-        if (disposed || nm == null || networkExecutor == null || networkExecutor.isShutdown()) {
+        if (disposed || nm == null) {
             return;
         }
-        networkExecutor.execute(() -> {
-            try {
-                nm.send(message);
-                if (onSuccessFx != null) {
-                    Platform.runLater(() -> {
-                        if (!disposed) {
-                            onSuccessFx.run();
-                        }
-                    });
-                }
-            } catch (Exception ex) {
-                if (!disposed) {
-                    ex.printStackTrace();
-                    Platform.runLater(() -> {
-                        if (!disposed) {
-                            if (onErrorFx != null) {
-                                onErrorFx.run();
-                            }
-                            showAlert("Erro de Rede", errorMessage);
-                        }
-                    });
-                }
+        try {
+            nm.sendGame(payload);
+            if (onSuccess != null) {
+                onSuccess.run();
             }
-        });
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            if (onError != null) {
+                onError.run();
+            }
+            showAlert("Erro de Rede", errorMessage);
+        }
     }
 
     private void schedulePause(Duration duration, Runnable action) {
@@ -577,9 +705,8 @@ public class MainController {
         }
         aguardandoResultadoPalpite = true;
         uiManager.bloquearAcoesFase1();
-        Carta minhaCarta = gameManager.getSuaEquipe().getCartaSecreta();
-        sendAsync(
-                new GuessWithCard(palpite, minhaCarta),
+        sendGameSafely(
+                new NetPayload.GuessCard(palpite.getId()),
                 () -> {
                     uiManager.addSystemMessage("Palpite enviado! Aguardando resultado...");
                     uiManager.addSystemMessage("Você palpitou: " + palpite.getNome());
@@ -593,7 +720,7 @@ public class MainController {
     }
 
     private void restaurarEstadoUIAposModalFase1() {
-        if (fase1Encerrada || desafioEmAndamento || aguardandoResultadoPalpite) {
+        if (fase1Encerrada || desafioEmAndamento || aguardandoResultadoPalpite || gameManager == null) {
             uiManager.bloquearAcoesFase1();
             return;
         }
@@ -624,9 +751,10 @@ public class MainController {
             gameManager.processarRespostaDoJogador(perguntaAtualDoOponente, resposta);
             atualizarInterfaceEAnunciarTurno();
         } else {
+            int perguntaId = perguntaAtualIdDoOponente > 0 ? perguntaAtualIdDoOponente : 1;
             uiManager.bloquearAcoesFase1();
-            sendAsync(
-                    Boolean.valueOf(resposta),
+            sendGameSafely(
+                    new NetPayload.AnswerQuestion(perguntaId, resposta),
                     () -> {
                         uiManager.addChatMessage(textoResposta, true);
                         uiManager.addSystemMessage("Sua vez");
@@ -651,8 +779,8 @@ public class MainController {
                         processarRespostaDoOponente(perguntaSelecionada);
                     } else {
                         uiManager.bloquearAcoesFase1();
-                        sendAsync(
-                                perguntaSelecionada,
+                        sendGameSafely(
+                                new NetPayload.AskQuestion(perguntaSelecionada.getId(), perguntaSelecionada.getTexto()),
                                 () -> {
                                     uiManager.addChatMessage(perguntaSelecionada.getTexto(), true);
                                     uiManager.addSystemMessage("Aguardando a resposta do oponente...");
@@ -738,69 +866,51 @@ public class MainController {
     // --- Fase 2 (Desafio) ---
 
     private void iniciarDesafio() {
-        if (gameMode == GameMode.SINGLE_PLAYER) {
-            uiManager.exibirPreparacaoDesafio(
-                    true,
-                    true,
-                    TOTAL_QUESTOES_DESAFIO,
-                    cronometrado -> {
-                        List<ChallengeItem> sorteados = challengeService.obterDesafiosAleatorios(TOTAL_QUESTOES_DESAFIO);
-                        List<ChallengeQuestion> publicas = sorteados.stream().map(ChallengeQuestion::from).toList();
-                        iniciarDesafioComPerguntas(publicas, cronometrado, sorteados);
-                    },
-                    this::reexibirFimDeJogo
-            );
-        } else {
-            this.challengeRequestEnviado = true;
-            sendAsync(
-                    new ChallengeRequest(),
-                    () -> {
-                        uiManager.addSystemMessage("Solicitando Fase 2...");
-                        uiManager.exibirAguardandoOponente("Aguardando resposta do oponente...");
-                    },
-                    () -> {
-                        this.challengeRequestEnviado = false;
-                        reexibirFimDeJogo();
-                    },
-                    "Não foi possível enviar a solicitação de desafio."
-            );
-        }
-    }
-
-    private void abrirPreparacaoParaAceitar() {
         uiManager.exibirPreparacaoDesafio(
                 true,
                 true,
                 TOTAL_QUESTOES_DESAFIO,
-                this::aceitarDesafio,
-                this::recusarDesafio
+                cronometrado -> {
+                    if (gameMode == GameMode.SINGLE_PLAYER) {
+                        List<ChallengeItem> sorteados = challengeService.obterDesafiosAleatorios(TOTAL_QUESTOES_DESAFIO);
+                        List<ChallengeQuestion> publicas = sorteados.stream().map(ChallengeQuestion::from).toList();
+                        iniciarDesafioComPerguntas(publicas, cronometrado, sorteados);
+                    } else {
+                        this.challengeRequestEnviado = true;
+                        sendGameSafely(
+                                new NetPayload.ChallengeRequest(cronometrado),
+                                () -> {
+                                    uiManager.addSystemMessage("Solicitando Fase 2...");
+                                    uiManager.exibirAguardandoOponente("Aguardando resposta do oponente...");
+                                },
+                                () -> {
+                                    this.challengeRequestEnviado = false;
+                                    reexibirFimDeJogo();
+                                },
+                                "Não foi possível enviar a solicitação de desafio."
+                        );
+                    }
+                },
+                this::reexibirFimDeJogo
         );
     }
 
     private void aceitarDesafio(boolean cronometrado) {
-        List<ChallengeItem> sorteados = challengeService.obterDesafiosAleatorios(TOTAL_QUESTOES_DESAFIO);
-        List<ChallengeQuestion> publicas = sorteados.stream().map(ChallengeQuestion::from).toList();
-        this.desafioAceitoPendente = true;
-        sendAsync(
-                new ChallengeSetup(publicas, cronometrado),
-                () -> {
-                    if (!desafioAceitoPendente || desafioEmAndamento) {
-                        return;
-                    }
-                    desafioAceitoPendente = false;
-                    iniciarDesafioComPerguntas(publicas, cronometrado, sorteados);
-                },
-                () -> {
-                    desafioAceitoPendente = false;
-                    reexibirFimDeJogo();
-                },
-                "Não foi possível iniciar o desafio."
+        sendGameSafely(
+                new NetPayload.ChallengeAccept(cronometrado),
+                () -> uiManager.exibirAguardandoOponente("Preparando questões do Desafio..."),
+                this::reexibirFimDeJogo,
+                "Não foi possível aceitar o desafio."
         );
     }
 
     private void recusarDesafio() {
-        sendAsync(new ChallengeConfirm(false), null, "Falha ao recusar o desafio.");
-        voltarAoMenu();
+        sendGameSafely(
+                new NetPayload.ChallengeDecline(),
+                this::reexibirFimDeJogo,
+                this::reexibirFimDeJogo,
+                "Falha ao recusar o desafio."
+        );
     }
 
     private void iniciarDesafioComPerguntas(List<ChallengeQuestion> perguntas,
@@ -813,9 +923,6 @@ public class MainController {
         this.desafioRespostasEscolhidas = new ArrayList<>();
         this.desafioFinalizado = false;
         this.desafioEmAndamento = true;
-        this.resultadosProcessados = false;
-        this.myChallengeResult = null;
-        this.opponentChallengeResult = null;
         this.lastDisplayedSecond = -1;
         this.desafioStartNanos = System.nanoTime();
 
@@ -897,80 +1004,45 @@ public class MainController {
         Double tempoTotalSegundos = desafioCronometrado
                 ? Math.max(0.0, (System.nanoTime() - desafioStartNanos) / 1_000_000_000.0)
                 : null;
-
         List<Integer> questionIds = questoesDesafio.stream().map(ChallengeQuestion::id).toList();
-        List<ChallengeItem> itensParaCorrecao = itensOriginaisDesafio.isEmpty()
-                ? challengeService.obterItensPorIds(questionIds)
-                : itensOriginaisDesafio;
-        List<ChallengeReviewItem> revisao = challengeService.corrigirDesafios(itensParaCorrecao, desafioRespostasEscolhidas);
 
-        List<Boolean> respostasBool = revisao.stream().map(ChallengeReviewItem::acertou).toList();
-        int acertos = (int) respostasBool.stream().filter(Boolean::booleanValue).count();
+        if (gameMode == GameMode.SINGLE_PLAYER) {
+            List<ChallengeReviewItem> revisao = challengeService.corrigirDesafios(
+                    itensOriginaisDesafio, desafioRespostasEscolhidas);
+            int acertos = (int) revisao.stream().filter(ChallengeReviewItem::acertou).count();
+            uiManager.exibirFimDesafio(
+                    acertos,
+                    questoesDesafio.size(),
+                    desafioCronometrado,
+                    tempoTotalSegundos,
+                    revisao,
+                    "Bom trabalho! Revise suas respostas abaixo.",
+                    this::voltarAoMenu
+            );
+            return;
+        }
 
-        this.myChallengeResult = new ChallengeResult(
-                acertos,
-                tempoTotalSegundos,
-                desafioCronometrado,
-                questionIds,
-                List.copyOf(desafioRespostasEscolhidas),
-                respostasBool
-        );
-
-        String statusInicial = (gameMode == GameMode.SINGLE_PLAYER)
-                ? "Bom trabalho! Revise suas respostas abaixo."
-                : "Você terminou! Aguardando resultado do oponente...";
-
+        // No multiplayer, o gabarito e o tempo oficial vêm exclusivamente do servidor em CHALLENGE_OVER.
         uiManager.exibirFimDesafio(
-                acertos,
+                0,
                 questoesDesafio.size(),
                 desafioCronometrado,
                 tempoTotalSegundos,
-                revisao,
-                statusInicial,
+                List.of(),
+                "Respostas enviadas! Aguardando o oponente concluir...",
                 this::voltarAoMenu
         );
-
-        if (gameMode == GameMode.MULTIPLAYER_CLIENT) {
-            sendAsync(myChallengeResult, null, "Não foi possível enviar seu resultado.");
-        } else if (gameMode == GameMode.MULTIPLAYER_HOST && opponentChallengeResult != null) {
-            processarResultados(myChallengeResult, opponentChallengeResult);
-        }
-    }
-
-    private void processarResultados(ChallengeResult hostResult, ChallengeResult clientResult) {
-        if (resultadosProcessados || disposed) {
-            return;
-        }
-        this.resultadosProcessados = true;
-
-        String msgVencedorHost;
-        String msgVencedorClient;
-
-        if (hostResult.acertos() > clientResult.acertos()) {
-            msgVencedorHost = "Você Venceu! (" + hostResult.acertos() + " a " + clientResult.acertos() + ")";
-            msgVencedorClient = "Você Perdeu! (" + clientResult.acertos() + " a " + hostResult.acertos() + ")";
-        } else if (clientResult.acertos() > hostResult.acertos()) {
-            msgVencedorHost = "Você Perdeu! (" + hostResult.acertos() + " a " + clientResult.acertos() + ")";
-            msgVencedorClient = "Você Venceu! (" + clientResult.acertos() + " a " + hostResult.acertos() + ")";
-        } else if (hostResult.cronometrado() && clientResult.cronometrado()
-                && hostResult.tempoTotalSegundos() != null && clientResult.tempoTotalSegundos() != null) {
-            if (hostResult.tempoTotalSegundos() < clientResult.tempoTotalSegundos()) {
-                msgVencedorHost = "Você Venceu no tempo! (" + hostResult.acertos() + " a " + clientResult.acertos() + ")";
-                msgVencedorClient = "Você Perdeu no tempo! (" + clientResult.acertos() + " a " + hostResult.acertos() + ")";
-            } else if (clientResult.tempoTotalSegundos() < hostResult.tempoTotalSegundos()) {
-                msgVencedorHost = "Você Perdeu no tempo! (" + hostResult.acertos() + " a " + clientResult.acertos() + ")";
-                msgVencedorClient = "Você Venceu no tempo! (" + clientResult.acertos() + " a " + hostResult.acertos() + ")";
-            } else {
-                msgVencedorHost = "Empate notável!";
-                msgVencedorClient = "Empate notável!";
-            }
-        } else {
-            msgVencedorHost = "Empate! (" + hostResult.acertos() + " a " + clientResult.acertos() + ")";
-            msgVencedorClient = "Empate! (" + clientResult.acertos() + " a " + hostResult.acertos() + ")";
-        }
-
-        uiManager.exibirResultadoFinal(msgVencedorHost);
-        sendAsync(new ChallengeOver(msgVencedorClient), null, "Não foi possível enviar o resultado final.");
+        sendGameSafely(
+                new NetPayload.ChallengeSubmit(
+                        questionIds,
+                        List.copyOf(desafioRespostasEscolhidas),
+                        desafioCronometrado,
+                        tempoTotalSegundos
+                ),
+                null,
+                null,
+                "Não foi possível enviar suas respostas do desafio."
+        );
     }
 
     private void pararDesafioPorAbort() {
@@ -1006,15 +1078,12 @@ public class MainController {
         System.out.println("Notificando abandono da partida: " + reason);
         final NetworkManager nm = this.networkManager;
         if ((gameMode == GameMode.MULTIPLAYER_HOST || gameMode == GameMode.MULTIPLAYER_CLIENT)
-                && nm != null && networkExecutor != null && !networkExecutor.isShutdown()) {
-            // Enfileira GameAborted antes do shutdown no mesmo executor FIFO (sem Thread.sleep na FX Thread).
-            networkExecutor.execute(() -> {
-                try {
-                    nm.send(new GameAborted(reason));
-                } catch (Exception e) {
-                    System.err.println("Erro ao notificar abandono: " + e.getMessage());
-                }
-            });
+                && nm != null && nm.isConnected()) {
+            try {
+                nm.sendGame(new NetPayload.GameAborted(reason));
+            } catch (Exception e) {
+                System.err.println("Erro ao notificar abandono: " + e.getMessage());
+            }
         }
         voltarAoMenu();
     }
@@ -1022,8 +1091,9 @@ public class MainController {
     private void cancelarEspera() {
         if (challengeRequestEnviado) {
             this.challengeRequestEnviado = false;
-            sendAsync(
-                    new ChallengeCancel("Cancelou solicitação de desafio"),
+            sendGameSafely(
+                    new NetPayload.ChallengeCancel("Cancelou solicitação de desafio"),
+                    null,
                     null,
                     "Não foi possível cancelar a solicitação de desafio."
             );
@@ -1036,11 +1106,12 @@ public class MainController {
 
     private void cancelarConexao() {
         System.out.println("Cancelando conexão...");
-        if (connectionTask != null) {
-            connectionTask.cancel(true);
-        }
         setLoadingOverlayVisible(false);
-        notificarEAbandonarPartida("Cancelou a conexão");
+        final NetworkManager nm = this.networkManager;
+        if (nm != null) {
+            nm.disconnect("Cancelou a conexão");
+        }
+        voltarAoMenu();
     }
 
     private void cancelarDesafio() {
@@ -1048,7 +1119,16 @@ public class MainController {
         pararDesafioPorAbort();
         painelDesafio.setVisible(false);
         painelDesafio.setManaged(false);
-        notificarEAbandonarPartida("Cancelou a Fase 2");
+        if (gameMode == GameMode.SINGLE_PLAYER) {
+            reexibirFimDeJogo();
+        } else {
+            sendGameSafely(
+                    new NetPayload.ChallengeCancel("Cancelou durante a Fase 2"),
+                    this::reexibirFimDeJogo,
+                    this::reexibirFimDeJogo,
+                    "Não foi possível notificar o cancelamento do desafio."
+            );
+        }
     }
 
     private void copyRoomCodeToClipboard() {
@@ -1065,36 +1145,11 @@ public class MainController {
         pararCronometro();
         cancelarTransicoesPendentes();
 
-        if (connectionTask != null) {
-            connectionTask.cancel(true);
-            connectionTask = null;
-        }
-
         final NetworkManager nm = this.networkManager;
         this.networkManager = null;
-
-        Runnable closeNet = () -> {
-            if (nm != null) {
-                try {
-                    nm.shutdown();
-                } catch (Exception e) {
-                    System.err.println("Erro ao encerrar NetworkManager: " + e.getMessage());
-                }
-            }
-            try {
-                RoomServer.shutdown();
-            } catch (Exception e) {
-                System.err.println("Erro ao encerrar RoomServer: " + e.getMessage());
-            }
-        };
-
-        if (networkExecutor != null && !networkExecutor.isShutdown()) {
-            networkExecutor.execute(closeNet);
-            networkExecutor.shutdown();
-        } else {
-            Thread t = new Thread(closeNet, "main-cleanup-net");
-            t.setDaemon(true);
-            t.start();
+        if (nm != null) {
+            nm.setListener(null);
+            nm.shutdown();
         }
 
         System.out.println("MainController limpo com sucesso.");

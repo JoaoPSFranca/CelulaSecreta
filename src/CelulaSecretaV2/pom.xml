@@ -34,6 +34,11 @@
             <artifactId>javafx-fxml</artifactId>
             <version>${javafx.version}</version>
         </dependency>
+        <dependency>
+            <groupId>br.edu.ifsp.pep</groupId>
+            <artifactId>celula-secreta-protocol</artifactId>
+            <version>${project.version}</version>
+        </dependency>
 
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -76,9 +81,12 @@
                             <stripDebug>true</stripDebug>
                             <noHeaderFiles>true</noHeaderFiles>
 
-                            <!-- MÓDULOS EXPLÍCITOS NECESSÁRIOS (coincidem com seu module-info.java) -->
+                            <!-- MÓDULOS EXPLÍCITOS NECESSÁRIOS (coincidem com module-info.java + provedores de runtime) -->
                             <jlinkModules>
                                 java.base,
+                                java.logging,
+                                java.net.http,
+                                jdk.crypto.ec,
                                 javafx.controls,
                                 javafx.fxml
                             </jlinkModules>
@@ -103,6 +111,7 @@
                         <configuration>
                             <shadedArtifactAttached>false</shadedArtifactAttached>
                             <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <!-- Aponta para a classe Launcher que criamos -->
                                     <mainClass>br.edu.ifsp.pep.Launcher</mainClass>
