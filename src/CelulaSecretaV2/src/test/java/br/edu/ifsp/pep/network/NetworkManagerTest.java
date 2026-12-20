@@ -43,7 +43,7 @@ class NetworkManagerTest {
         fake.listener.onRoomCreated("ABCDEF", "4.2.0", 600);
         fake.listener.onPeerJoined("GUEST", "ABCDEF");
         fake.listener.onRoomReady("HOST", "ABCDEF");
-        fake.listener.onGameMessage(NetEnvelope.game("ABCDEF", 1, 0, null, new NetPayload.GuessCard(2)));
+        fake.listener.onGameMessage(NetEnvelope.game("ABCDEF", 1, 0, null, new NetPayload.GuessCard(2, 5)));
         fake.listener.onReconnecting(1, Duration.ofSeconds(1));
         fake.listener.onReconnected("HOST");
         fake.listener.onPeerReconnecting("GUEST", 45);

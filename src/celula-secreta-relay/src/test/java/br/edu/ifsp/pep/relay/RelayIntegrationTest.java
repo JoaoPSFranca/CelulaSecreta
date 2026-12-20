@@ -121,9 +121,11 @@ class RelayIntegrationTest {
         assertTrue(assertInstanceOf(NetPayload.AnswerQuestion.class, answerReceived.payload()).resposta());
 
         pair.host.send(NetEnvelope.game(pair.roomCode, 2, answerReceived.seq(), pair.hostToken,
-                new NetPayload.GuessCard(7)));
+                new NetPayload.GuessCard(7, 2)));
         NetEnvelope guessReceived = pair.guest.awaitNext();
-        assertEquals(7, assertInstanceOf(NetPayload.GuessCard.class, guessReceived.payload()).guessedCartaId());
+        NetPayload.GuessCard receivedGuess = assertInstanceOf(NetPayload.GuessCard.class, guessReceived.payload());
+        assertEquals(7, receivedGuess.guessedCartaId());
+        assertEquals(2, receivedGuess.guesserSecretCartaId());
 
         pair.guest.send(NetEnvelope.game(pair.roomCode, 2, guessReceived.seq(), pair.guestToken,
                 new NetPayload.GuessResult(true, 7, 7, 2)));
@@ -266,7 +268,7 @@ class RelayIntegrationTest {
 
         // GUEST envia seq=1 antes de cair
         pair.guest.send(NetEnvelope.game(pair.roomCode, 1, 0, pair.guestToken,
-                new NetPayload.GuessCard(3)));
+                new NetPayload.GuessCard(3, 8)));
         assertInstanceOf(NetPayload.GuessCard.class, pair.host.awaitNext().payload());
 
         // GUEST fecha abruptamente
@@ -294,7 +296,7 @@ class RelayIntegrationTest {
 
         // GUEST reenvia seq=1 duplicado -> servidor deve ignorar idempotentemente (HOST não recebe)
         guest2.send(NetEnvelope.game(pair.roomCode, 1, 1, pair.guestToken,
-                new NetPayload.GuessCard(3)));
+                new NetPayload.GuessCard(3, 8)));
         assertNull(pair.host.poll(150, TimeUnit.MILLISECONDS), "Evento duplicado (seq<=lastInboundSeq) não pode ser reencaminhado");
 
         // GUEST envia seq=2 -> deve ser entregue normalmente
@@ -391,7 +393,7 @@ class RelayIntegrationTest {
     }
 
     private void finishPhase1(RoomPair pair) throws Exception {
-        pair.host.send(NetEnvelope.game(pair.roomCode, 1, 0, pair.hostToken, new NetPayload.GuessCard(5)));
+        pair.host.send(NetEnvelope.game(pair.roomCode, 1, 0, pair.hostToken, new NetPayload.GuessCard(5, 3)));
         assertInstanceOf(NetPayload.GuessCard.class, pair.guest.awaitNext().payload());
         pair.guest.send(NetEnvelope.game(pair.roomCode, 1, 1, pair.guestToken, new NetPayload.GuessResult(true, 5, 5, 3)));
         assertInstanceOf(NetPayload.GuessResult.class, pair.host.awaitNext().payload());

@@ -57,7 +57,7 @@ class MessageCodecTest {
                 // 14 jogo
                 new NetPayload.AskQuestion(6, "Possui Núcleo definido representado na carta?"),
                 new NetPayload.AnswerQuestion(6, false),
-                new NetPayload.GuessCard(12),
+                new NetPayload.GuessCard(12, 4),
                 new NetPayload.GuessResult(true, 12, 12, 4),
                 new NetPayload.ChallengeRequest(true),
                 new NetPayload.ChallengeAccept(false),
@@ -138,7 +138,9 @@ class MessageCodecTest {
         assertThrows(IllegalArgumentException.class, () -> new NetPayload.ChallengeSetup(null, false));
         assertThrows(IllegalArgumentException.class, () -> new NetPayload.ChallengeSubmit(List.of(), List.of(), false, null));
         assertThrows(IllegalArgumentException.class, () -> new NetPayload.ChallengeSubmit(List.of(1), List.of("A"), true, Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> NetEnvelope.game("ABC234", 0, 0, "t", new NetPayload.GuessCard(1)));
+        assertThrows(IllegalArgumentException.class, () -> NetEnvelope.game("ABC234", 0, 0, "t", new NetPayload.GuessCard(1, 2)));
+        assertThrows(IllegalArgumentException.class, () -> new NetPayload.GuessCard(1, 0));
+        assertThrows(IllegalArgumentException.class, () -> new NetPayload.GuessCard(0, 2));
 
         // Garante que JSON de ChallengeSetup NÃO contém respostaCorreta nem explicacao
         ChallengeValidator validator = new ChallengeValidator();

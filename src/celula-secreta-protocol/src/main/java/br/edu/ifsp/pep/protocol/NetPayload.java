@@ -201,10 +201,10 @@ public sealed interface NetPayload permits
         }
     }
 
-    record GuessCard(int guessedCartaId) implements NetPayload {
+    record GuessCard(int guessedCartaId, int guesserSecretCartaId) implements NetPayload {
         public GuessCard {
-            if (guessedCartaId <= 0) {
-                throw new IllegalArgumentException("guessedCartaId deve ser > 0.");
+            if (guessedCartaId <= 0 || guesserSecretCartaId <= 0) {
+                throw new IllegalArgumentException("guessedCartaId e guesserSecretCartaId devem ser > 0.");
             }
         }
     }
