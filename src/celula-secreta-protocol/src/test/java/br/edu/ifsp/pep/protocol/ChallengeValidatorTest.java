@@ -43,7 +43,7 @@ class ChallengeValidatorTest {
     @Test
     void avaliacaoEDesempatePorTempoEModoSemCronometro() {
         NetPayload.ChallengeSetup setupCronometrado = validator.gerarSetup(5, null, true);
-        List<Integer> ids = setupCronometrado.questoes().stream().map(NetPayload.ChallengeQuestionDto::id).toList();
+        List<Integer> ids = setupCronometrado.questoes().stream().map(ChallengeQuestion::id).toList();
         List<String> gabaritos = ChallengeBank.obterPorIds(ids).stream().map(ChallengeItemData::respostaCorreta).toList();
 
         // A e B acertam todas (5/5), A é mais rápido (20s vs 35s) -> A vence no tempo
@@ -82,7 +82,7 @@ class ChallengeValidatorTest {
     @Test
     void deveRejeitarSubmissaoForjadaOuInconsistente() {
         NetPayload.ChallengeSetup setup = validator.gerarSetup(3, null, true);
-        List<Integer> ids = setup.questoes().stream().map(NetPayload.ChallengeQuestionDto::id).toList();
+        List<Integer> ids = setup.questoes().stream().map(ChallengeQuestion::id).toList();
         List<String> validas = setup.questoes().stream().map(q -> q.opcoes().get(0)).toList();
 
         // Ordem trocada / ID forjado
@@ -106,5 +106,24 @@ class ChallengeValidatorTest {
         // Tempo validado pelo servidor sobrescreve tempo enviado pelo cliente (anti-cheat)
         var eval = validator.avaliarSubmissao(setup, new NetPayload.ChallengeSubmit(ids, validas, true, 0.01), 42.7);
         assertEquals(42.7, eval.tempoSegundos());
+    }
+
+    @Test
+    void constantesValidacaoCompartilhadaEConversaoFromItem() {
+        assertEquals("4.2.0", ProtocolConstants.CONTENT_VERSION);
+        assertEquals(128, ProtocolConstants.DEFAULT_RING_BUFFER_SIZE);
+
+        ChallengeItemData item = ChallengeBank.buscarPorId(1).orElseThrow();
+        ChallengeQuestion question = ChallengeQuestion.fromItem(item);
+        assertEquals(item.id(), question.id());
+        assertEquals(item.pergunta(), question.pergunta());
+        assertEquals(item.opcoes(), question.opcoes());
+        assertEquals(item.topico(), question.topico());
+        assertEquals(item.dificuldade(), question.dificuldade());
+
+        assertThrows(IllegalArgumentException.class, () -> ProtocolValidation.requireNonBlank("  ", "campo"));
+        assertThrows(IllegalArgumentException.class, () -> ProtocolValidation.validateTempo(true, null, "tempo"));
+        assertThrows(IllegalArgumentException.class, () -> ProtocolValidation.validateTempo(true, -1.0, "tempo"));
+        assertThrows(IllegalArgumentException.class, () -> ProtocolValidation.validateTempo(false, Double.POSITIVE_INFINITY, "tempo"));
     }
 }

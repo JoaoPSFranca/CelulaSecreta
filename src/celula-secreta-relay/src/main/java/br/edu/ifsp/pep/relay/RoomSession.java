@@ -5,7 +5,6 @@ import br.edu.ifsp.pep.protocol.ErrorCode;
 import br.edu.ifsp.pep.protocol.MessageCodec;
 import br.edu.ifsp.pep.protocol.NetEnvelope;
 import br.edu.ifsp.pep.protocol.NetPayload;
-import br.edu.ifsp.pep.protocol.ProtocolConstants;
 import br.edu.ifsp.pep.protocol.ProtocolException;
 import org.java_websocket.WebSocket;
 import org.slf4j.Logger;

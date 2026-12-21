@@ -14,20 +14,20 @@ class MessageCodecTest {
     private final MessageCodec codec = new MessageCodec();
 
     @Test
-    void roundTripDeTodosOs29TiposDePayload() {
+    void roundTripDeTodosOs27TiposDePayload() {
         NetEnvelope replayed1 = NetEnvelope.game("ABC234", 1, 0, "tokA",
                 new NetPayload.AskQuestion(37, "Possui Ribossomo representado na carta?"));
         NetEnvelope replayed2 = NetEnvelope.game("ABC234", 2, 1, "tokB",
                 new NetPayload.AnswerQuestion(37, true));
 
-        NetPayload.ChallengeQuestionDto qDto = new NetPayload.ChallengeQuestionDto(
+        ChallengeQuestion qDto = new ChallengeQuestion(
                 3,
                 "Qual organela modifica proteínas?",
                 List.of("Complexo de Golgi", "Mitocôndria", "Ribossomo", "Lisossomo"),
                 "Complexo de Golgi",
                 2
         );
-        NetPayload.ChallengeReviewItemDto reviewDto = new NetPayload.ChallengeReviewItemDto(
+        ChallengeReviewItem reviewDto = new ChallengeReviewItem(
                 3,
                 "Qual organela modifica proteínas?",
                 "Complexo de Golgi",
@@ -54,7 +54,7 @@ class MessageCodecTest {
                 new NetPayload.StateResyncRequired("buffer cheio"),
                 new NetPayload.ErrorPayload(ErrorCode.ROOM_FULL, "Sala cheia"),
 
-                // 14 jogo
+                // 12 jogo (ChallengeQuestion e ChallengeReviewItem são sub-DTOs aninhados)
                 new NetPayload.AskQuestion(6, "Possui Núcleo definido representado na carta?"),
                 new NetPayload.AnswerQuestion(6, false),
                 new NetPayload.GuessCard(12, 4),
@@ -63,15 +63,14 @@ class MessageCodecTest {
                 new NetPayload.ChallengeAccept(false),
                 new NetPayload.ChallengeDecline(),
                 new NetPayload.ChallengeCancel("desistiu da espera"),
-                qDto,
                 new NetPayload.ChallengeSetup(List.of(qDto), true),
                 new NetPayload.ChallengeSubmit(List.of(3), List.of("Complexo de Golgi"), true, 12.5),
-                reviewDto,
                 new NetPayload.ChallengeOver("HOST", 8, 7, 45.2, 50.1, true, "Você venceu!", List.of(reviewDto)),
                 new NetPayload.GameAborted("saiu da partida")
         );
 
-        assertEquals(29, payloads.size());
+        assertEquals(27, payloads.size());
+        assertEquals(27, NetPayload.class.getPermittedSubclasses().length);
 
         long seq = 1;
         for (NetPayload payload : payloads) {
@@ -118,6 +117,21 @@ class MessageCodecTest {
 
         assertThrows(ProtocolException.class, () -> codec.decode(""));
         assertThrows(ProtocolException.class, () -> codec.decode("{malformado"));
+    }
+
+    @Test
+    void deveRejeitarSubDtosAninhadosComoPayloadRaiz() {
+        String looseQuestion = """
+                {"v":1,"contentVersion":"4.2.0","roomCode":"ABC234","seq":1,"lastAckSeq":0,"resumeToken":"t","payload":{"kind":"CHALLENGE_QUESTION","id":1,"pergunta":"P?","opcoes":["A","B","C","D"],"topico":"T","dificuldade":1}}
+                """;
+        ProtocolException exQ = assertThrows(ProtocolException.class, () -> codec.decode(looseQuestion));
+        assertEquals(ErrorCode.INVALID_PAYLOAD, exQ.getCode());
+
+        String looseReview = """
+                {"v":1,"contentVersion":"4.2.0","roomCode":"ABC234","seq":1,"lastAckSeq":0,"resumeToken":"t","payload":{"kind":"CHALLENGE_REVIEW_ITEM","questionId":1,"pergunta":"P?","alternativaMarcada":"A","respostaCorreta":"A","acertou":true,"explicacao":"Exp"}}
+                """;
+        ProtocolException exR = assertThrows(ProtocolException.class, () -> codec.decode(looseReview));
+        assertEquals(ErrorCode.INVALID_PAYLOAD, exR.getCode());
     }
 
     @Test

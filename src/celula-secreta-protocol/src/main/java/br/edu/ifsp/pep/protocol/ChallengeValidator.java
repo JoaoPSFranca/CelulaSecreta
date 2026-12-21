@@ -21,14 +21,14 @@ public final class ChallengeValidator {
             int acertos,
             Double tempoSegundos,
             boolean cronometrado,
-            List<NetPayload.ChallengeReviewItemDto> revisao
+            List<ChallengeReviewItem> revisao
     ) {
         public EvaluatedSubmission {
             if (acertos < 0) {
                 throw new IllegalArgumentException("acertos deve ser >= 0.");
             }
             revisao = List.copyOf(revisao);
-            long countTrue = revisao.stream().filter(NetPayload.ChallengeReviewItemDto::acertou).count();
+            long countTrue = revisao.stream().filter(ChallengeReviewItem::acertou).count();
             if (acertos != countTrue) {
                 throw new IllegalArgumentException("acertos diverge da revisão.");
             }
@@ -67,12 +67,12 @@ public final class ChallengeValidator {
             throw new IllegalStateException("Nenhuma questão disponível para os critérios informados.");
         }
 
-        List<NetPayload.ChallengeQuestionDto> questoes = new ArrayList<>(limite);
+        List<ChallengeQuestion> questoes = new ArrayList<>(limite);
         for (int i = 0; i < limite; i++) {
             ChallengeItemData item = pool.get(i);
             List<String> opcoesEmbaralhadas = new ArrayList<>(item.opcoes());
             Collections.shuffle(opcoesEmbaralhadas);
-            questoes.add(new NetPayload.ChallengeQuestionDto(
+            questoes.add(new ChallengeQuestion(
                     item.id(),
                     item.pergunta(),
                     List.copyOf(opcoesEmbaralhadas),
@@ -98,25 +98,21 @@ public final class ChallengeValidator {
         if (setup.cronometrado() != submission.cronometrado()) {
             throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, "Modo de cronômetro diverge do ChallengeSetup.");
         }
-        if (setup.cronometrado()) {
-            if (tempoValidadoSegundos == null || Double.isNaN(tempoValidadoSegundos)
-                    || Double.isInfinite(tempoValidadoSegundos) || tempoValidadoSegundos < 0.0) {
-                throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, "Tempo total inválido para modo cronometrado.");
-            }
-        } else if (tempoValidadoSegundos != null && (Double.isNaN(tempoValidadoSegundos)
-                || Double.isInfinite(tempoValidadoSegundos) || tempoValidadoSegundos < 0.0)) {
-            throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, "Tempo total inválido.");
+        try {
+            ProtocolValidation.validateTempo(setup.cronometrado(), tempoValidadoSegundos, "tempoValidadoSegundos");
+        } catch (IllegalArgumentException e) {
+            throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, e.getMessage(), e);
         }
 
-        List<Integer> expectedIds = setup.questoes().stream().map(NetPayload.ChallengeQuestionDto::id).toList();
+        List<Integer> expectedIds = setup.questoes().stream().map(ChallengeQuestion::id).toList();
         if (!expectedIds.equals(submission.questionIds())) {
             throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, "IDs ou ordem das questões não correspondem ao desafio sorteado.");
         }
 
         int acertos = 0;
-        List<NetPayload.ChallengeReviewItemDto> revisao = new ArrayList<>(setup.questoes().size());
+        List<ChallengeReviewItem> revisao = new ArrayList<>(setup.questoes().size());
         for (int i = 0; i < setup.questoes().size(); i++) {
-            NetPayload.ChallengeQuestionDto q = setup.questoes().get(i);
+            ChallengeQuestion q = setup.questoes().get(i);
             ChallengeItemData gabarito = ChallengeBank.buscarPorId(q.id())
                     .orElseThrow(() -> new ProtocolException(ErrorCode.INVALID_PAYLOAD, "Questão desconhecida: " + q.id()));
             String marcada = submission.respostasEscolhidas().get(i);
@@ -127,7 +123,7 @@ public final class ChallengeValidator {
             if (acertou) {
                 acertos++;
             }
-            revisao.add(new NetPayload.ChallengeReviewItemDto(
+            revisao.add(new ChallengeReviewItem(
                     gabarito.id(),
                     gabarito.pergunta(),
                     (marcada == null || marcada.isBlank()) ? null : marcada,

@@ -5,8 +5,10 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
+
+import static br.edu.ifsp.pep.protocol.ProtocolValidation.requireNonBlank;
+import static br.edu.ifsp.pep.protocol.ProtocolValidation.validateTempo;
 
 /**
  * Hierarquia fechada de payloads JSON do protocolo Célula Secreta.
@@ -40,10 +42,8 @@ import java.util.List;
         @JsonSubTypes.Type(value = NetPayload.ChallengeAccept.class, name = "CHALLENGE_ACCEPT"),
         @JsonSubTypes.Type(value = NetPayload.ChallengeDecline.class, name = "CHALLENGE_DECLINE"),
         @JsonSubTypes.Type(value = NetPayload.ChallengeCancel.class, name = "CHALLENGE_CANCEL"),
-        @JsonSubTypes.Type(value = NetPayload.ChallengeQuestionDto.class, name = "CHALLENGE_QUESTION"),
         @JsonSubTypes.Type(value = NetPayload.ChallengeSetup.class, name = "CHALLENGE_SETUP"),
         @JsonSubTypes.Type(value = NetPayload.ChallengeSubmit.class, name = "CHALLENGE_SUBMIT"),
-        @JsonSubTypes.Type(value = NetPayload.ChallengeReviewItemDto.class, name = "CHALLENGE_REVIEW_ITEM"),
         @JsonSubTypes.Type(value = NetPayload.ChallengeOver.class, name = "CHALLENGE_OVER"),
         @JsonSubTypes.Type(value = NetPayload.GameAborted.class, name = "GAME_ABORTED")
 })
@@ -71,10 +71,8 @@ public sealed interface NetPayload permits
         NetPayload.ChallengeAccept,
         NetPayload.ChallengeDecline,
         NetPayload.ChallengeCancel,
-        NetPayload.ChallengeQuestionDto,
         NetPayload.ChallengeSetup,
         NetPayload.ChallengeSubmit,
-        NetPayload.ChallengeReviewItemDto,
         NetPayload.ChallengeOver,
         NetPayload.GameAborted {
 
@@ -229,28 +227,7 @@ public sealed interface NetPayload permits
         }
     }
 
-    record ChallengeQuestionDto(int id, String pergunta, List<String> opcoes, String topico, int dificuldade) implements NetPayload {
-        public ChallengeQuestionDto {
-            if (id <= 0) {
-                throw new IllegalArgumentException("id deve ser > 0.");
-            }
-            requireNonBlank(pergunta, "pergunta");
-            if (opcoes == null) {
-                throw new IllegalArgumentException("opcoes não pode ser nula.");
-            }
-            opcoes = List.copyOf(opcoes);
-            if (opcoes.size() != 4 || new HashSet<>(opcoes).size() != 4
-                    || opcoes.stream().anyMatch(o -> o == null || o.isBlank())) {
-                throw new IllegalArgumentException("opcoes deve conter exatamente 4 strings distintas e não vazias.");
-            }
-            requireNonBlank(topico, "topico");
-            if (dificuldade < 1 || dificuldade > 3) {
-                throw new IllegalArgumentException("dificuldade deve estar entre 1 e 3.");
-            }
-        }
-    }
-
-    record ChallengeSetup(List<ChallengeQuestionDto> questoes, boolean cronometrado) implements NetPayload {
+    record ChallengeSetup(List<ChallengeQuestion> questoes, boolean cronometrado) implements NetPayload {
         public ChallengeSetup {
             if (questoes == null || questoes.isEmpty()) {
                 throw new IllegalArgumentException("questoes em ChallengeSetup não pode ser nula ou vazia.");
@@ -278,24 +255,6 @@ public sealed interface NetPayload permits
         }
     }
 
-    record ChallengeReviewItemDto(
-            int questionId,
-            String pergunta,
-            String alternativaMarcada,
-            String respostaCorreta,
-            boolean acertou,
-            String explicacao
-    ) implements NetPayload {
-        public ChallengeReviewItemDto {
-            if (questionId <= 0) {
-                throw new IllegalArgumentException("questionId deve ser > 0.");
-            }
-            requireNonBlank(pergunta, "pergunta");
-            requireNonBlank(respostaCorreta, "respostaCorreta");
-            requireNonBlank(explicacao, "explicacao");
-        }
-    }
-
     record ChallengeOver(
             String vencedorRole,
             int meuAcertos,
@@ -304,7 +263,7 @@ public sealed interface NetPayload permits
             Double oponenteTempoSegundos,
             boolean cronometrado,
             String mensagemResultado,
-            List<ChallengeReviewItemDto> revisao
+            List<ChallengeReviewItem> revisao
     ) implements NetPayload {
         public ChallengeOver {
             requireNonBlank(vencedorRole, "vencedorRole");
@@ -321,22 +280,6 @@ public sealed interface NetPayload permits
     record GameAborted(String motivo) implements NetPayload {
         public GameAborted {
             motivo = motivo == null ? "" : motivo;
-        }
-    }
-
-    private static void requireNonBlank(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " não pode ser nulo ou vazio.");
-        }
-    }
-
-    private static void validateTempo(boolean cronometrado, Double tempo, String field) {
-        if (cronometrado) {
-            if (tempo == null || Double.isNaN(tempo) || Double.isInfinite(tempo) || tempo < 0.0) {
-                throw new IllegalArgumentException(field + " deve ser finito e >= 0 quando cronometrado.");
-            }
-        } else if (tempo != null && (Double.isNaN(tempo) || Double.isInfinite(tempo) || tempo < 0.0)) {
-            throw new IllegalArgumentException(field + " inválido.");
         }
     }
 }

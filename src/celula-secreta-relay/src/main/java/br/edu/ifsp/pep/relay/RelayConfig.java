@@ -32,7 +32,7 @@ public record RelayConfig(
     public static final Duration DEFAULT_GRACE_WINDOW = Duration.ofSeconds(45);
     public static final int DEFAULT_MAX_MESSAGES_PER_SECOND = 20;
     public static final int DEFAULT_MAX_CREATES_PER_MINUTE_PER_IP = 10;
-    public static final int DEFAULT_RING_BUFFER_SIZE = 128;
+    public static final int DEFAULT_RING_BUFFER_SIZE = ProtocolConstants.DEFAULT_RING_BUFFER_SIZE;
 
     public RelayConfig {
         if (host == null || host.isBlank()) {

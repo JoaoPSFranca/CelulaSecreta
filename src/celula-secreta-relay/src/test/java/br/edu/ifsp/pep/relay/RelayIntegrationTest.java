@@ -2,6 +2,8 @@ package br.edu.ifsp.pep.relay;
 
 import br.edu.ifsp.pep.protocol.ChallengeBank;
 import br.edu.ifsp.pep.protocol.ChallengeItemData;
+import br.edu.ifsp.pep.protocol.ChallengeQuestion;
+import br.edu.ifsp.pep.protocol.ChallengeReviewItem;
 import br.edu.ifsp.pep.protocol.ErrorCode;
 import br.edu.ifsp.pep.protocol.MessageCodec;
 import br.edu.ifsp.pep.protocol.NetEnvelope;
@@ -203,7 +205,7 @@ class RelayIntegrationTest {
         assertTrue(setup.cronometrado(), "Setup deve seguir o modo do HOST (vencedor do tie-break)");
         assertEquals(10, setup.questoes().size());
 
-        List<Integer> ids = setup.questoes().stream().map(NetPayload.ChallengeQuestionDto::id).toList();
+        List<Integer> ids = setup.questoes().stream().map(ChallengeQuestion::id).toList();
         List<String> hostCorrect = ids.stream()
                 .map(id -> ChallengeBank.buscarPorId(id).orElseThrow().respostaCorreta())
                 .toList();
@@ -239,7 +241,7 @@ class RelayIntegrationTest {
         assertTrue(hostOver.meuTempoSegundos() >= 0.04, "Tempo medido no servidor deve ignorar 0.001s forjado");
         assertTrue(guestOver.meuTempoSegundos() >= hostOver.meuTempoSegundos());
         assertTrue(hostOver.revisao().stream().allMatch(r -> r.acertou() && !r.explicacao().isBlank() && !r.respostaCorreta().isBlank()));
-        assertTrue(guestOver.revisao().stream().noneMatch(NetPayload.ChallengeReviewItemDto::acertou));
+        assertTrue(guestOver.revisao().stream().noneMatch(ChallengeReviewItem::acertou));
     }
 
     @Test

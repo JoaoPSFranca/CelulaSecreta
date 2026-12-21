@@ -29,13 +29,7 @@ public final class MessageCodec {
         }
         try {
             String json = mapper.writeValueAsString(envelope);
-            int bytes = json.getBytes(StandardCharsets.UTF_8).length;
-            if (bytes > ProtocolConstants.MAX_PAYLOAD_BYTES) {
-                throw new ProtocolException(
-                        ErrorCode.PAYLOAD_TOO_LARGE,
-                        "Mensagem excede o limite de " + ProtocolConstants.MAX_PAYLOAD_BYTES + " bytes."
-                );
-            }
+            validateUtf8PayloadSize(json);
             return json;
         } catch (JsonProcessingException e) {
             throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, "Falha ao serializar mensagem JSON.", e);
@@ -46,13 +40,7 @@ public final class MessageCodec {
         if (json == null || json.isBlank()) {
             throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, "Mensagem JSON vazia.");
         }
-        int bytes = json.getBytes(StandardCharsets.UTF_8).length;
-        if (bytes > ProtocolConstants.MAX_PAYLOAD_BYTES) {
-            throw new ProtocolException(
-                    ErrorCode.PAYLOAD_TOO_LARGE,
-                    "Mensagem excede o limite de " + ProtocolConstants.MAX_PAYLOAD_BYTES + " bytes."
-            );
-        }
+        validateUtf8PayloadSize(json);
         try {
             NetEnvelope envelope = mapper.readValue(json, NetEnvelope.class);
             if (envelope == null || envelope.payload() == null) {
@@ -70,6 +58,16 @@ public final class MessageCodec {
             throw e;
         } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new ProtocolException(ErrorCode.INVALID_PAYLOAD, "Mensagem JSON inválida: " + e.getMessage(), e);
+        }
+    }
+
+    private static void validateUtf8PayloadSize(String json) {
+        int bytes = json.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > ProtocolConstants.MAX_PAYLOAD_BYTES) {
+            throw new ProtocolException(
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    "Mensagem excede o limite de " + ProtocolConstants.MAX_PAYLOAD_BYTES + " bytes."
+            );
         }
     }
 }
