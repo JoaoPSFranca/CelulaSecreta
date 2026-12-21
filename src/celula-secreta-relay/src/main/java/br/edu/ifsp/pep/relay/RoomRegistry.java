@@ -25,6 +25,7 @@ public final class RoomRegistry {
     private final ConcurrentHashMap<String, RoomSession> rooms = new ConcurrentHashMap<>();
     private final ScheduledExecutorService scheduler;
     private final Object createLock = new Object();
+    private volatile Runnable housekeepHook;
 
     public RoomRegistry(RelayConfig config, MessageCodec codec, RoomSession.EnvelopeSender sender) {
         this.config = config;
@@ -37,7 +38,11 @@ public final class RoomRegistry {
         });
 
         long sweepMs = Math.max(1_000L, Math.min(30_000L, config.waitingTtl().toMillis() / 2L));
-        this.scheduler.scheduleAtFixedRate(this::evictExpiredRooms, sweepMs, sweepMs, TimeUnit.MILLISECONDS);
+        this.scheduler.scheduleAtFixedRate(this::runHousekeep, sweepMs, sweepMs, TimeUnit.MILLISECONDS);
+    }
+
+    public void setHousekeepHook(Runnable housekeepHook) {
+        this.housekeepHook = housekeepHook;
     }
 
     public RoomSession createRoom(WebSocket hostSocket) {
@@ -89,8 +94,15 @@ public final class RoomRegistry {
         for (RoomSession session : rooms.values()) {
             if (session.isExpired(now)) {
                 session.closeExpired();
-                rooms.remove(session.getRoomCode(), session);
             }
+        }
+    }
+
+    private void runHousekeep() {
+        evictExpiredRooms();
+        Runnable hook = this.housekeepHook;
+        if (hook != null) {
+            hook.run();
         }
     }
 
