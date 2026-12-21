@@ -1,0 +1,563 @@
+{
+  "reinos": [
+    {
+      "id": 1,
+      "nome": "Animalia",
+      "descricao": "Reino dos animais."
+    },
+    {
+      "id": 2,
+      "nome": "Plantae",
+      "descricao": "Reino das plantas."
+    },
+    {
+      "id": 3,
+      "nome": "Fungi",
+      "descricao": "Reino dos fungos."
+    },
+    {
+      "id": 4,
+      "nome": "Protista",
+      "descricao": "Reino dos protozoários e algas."
+    },
+    {
+      "id": 5,
+      "nome": "Monera",
+      "descricao": "Reino das bactérias."
+    }
+  ],
+  "cartas": [
+    {
+      "id": 1,
+      "nome": "Adipócito",
+      "nomeImagem": "Adipocito",
+      "descricao": "Célula que armazena gordura.",
+      "celula": true,
+      "nivelDificuldade": 1,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Heterótrofo"
+      ],
+      "funcoes": [
+        "Armazenamento de energia",
+        "Proteção térmica"
+      ],
+      "organelas": [
+        "citoplasma",
+        "complexo_golgiense",
+        "membrana_plasmatica",
+        "mitocondria",
+        "nucleo",
+        "reserva_de_gordura"
+      ]
+    },
+    {
+      "id": 2,
+      "nome": "Célula Animal",
+      "nomeImagem": "Celula_Animal",
+      "descricao": "Modelo de célula eucarionte animal.",
+      "celula": true,
+      "nivelDificuldade": 1,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Heterótrofo"
+      ],
+      "funcoes": [
+        "Metabolismo",
+        "Divisão celular"
+      ],
+      "organelas": [
+        "centriolo",
+        "citoesqueleto",
+        "complexo_golgiense",
+        "lisossomo",
+        "membrana_nuclear",
+        "membrana_plasmatica",
+        "mitocondria",
+        "nucleo",
+        "nucleolo",
+        "reticulo_endoplasmatico",
+        "ribossomo",
+        "vacuolo"
+      ]
+    },
+    {
+      "id": 3,
+      "nome": "Célula B Pancreática",
+      "nomeImagem": "Celula_b_pancreatica",
+      "descricao": "Célula do pâncreas que produz insulina.",
+      "celula": true,
+      "nivelDificuldade": 3,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Secretora"
+      ],
+      "funcoes": [
+        "Captação de glicose via GLUT2",
+        "Produção de ATP e fechamento de canais de K+",
+        "Abertura de VDCC (entrada de Ca++) e secreção de insulina"
+      ],
+      "organelas": [
+        "atp",
+        "ca++",
+        "glucose",
+        "glut2",
+        "insulina",
+        "k+",
+        "mitocondria",
+        "vdcc"
+      ]
+    },
+    {
+      "id": 4,
+      "nome": "Célula Caliciforme",
+      "nomeImagem": "Celula_calciforme",
+      "descricao": "Célula secretora de muco encontrada em epitélios.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Secretora"
+      ],
+      "funcoes": [
+        "Produção de muco",
+        "Lubrificação"
+      ],
+      "organelas": [
+        "complexo_golgiense",
+        "microvilosidades",
+        "nucleo",
+        "reticulo_endoplasmatico",
+        "vesicula_secretora"
+      ]
+    },
+    {
+      "id": 5,
+      "nome": "Célula de Leydig",
+      "nomeImagem": "Celula_Leydig",
+      "descricao": "Célula produtora de testosterona nos testículos.",
+      "celula": true,
+      "nivelDificuldade": 3,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Secretora"
+      ],
+      "funcoes": [
+        "Produção de hormônios"
+      ],
+      "organelas": [
+        "goticulas_lipidicas",
+        "mitocondria",
+        "nucleo",
+        "nucleolo",
+        "reticulo_endoplasmatico"
+      ]
+    },
+    {
+      "id": 6,
+      "nome": "Enterócito",
+      "nomeImagem": "Enterocito",
+      "descricao": "Célula do epitélio intestinal.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Absortiva"
+      ],
+      "funcoes": [
+        "Absorção de nutrientes"
+      ],
+      "organelas": [
+        "citoplasma",
+        "complexo_golgiense",
+        "dna",
+        "membrana_celular",
+        "membrana_nuclear",
+        "microvilosidades",
+        "mitocondria",
+        "vacuolo"
+      ]
+    },
+    {
+      "id": 7,
+      "nome": "Macrófago",
+      "nomeImagem": "Macrofago",
+      "descricao": "Célula do sistema imune que realiza fagocitose.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Fagocitária"
+      ],
+      "funcoes": [
+        "Defesa do organismo",
+        "Fagocitose"
+      ],
+      "organelas": [
+        "complexo_golgiense",
+        "lisossomo",
+        "mitocondria",
+        "pseudopode",
+        "reticulo_endoplasmatico",
+        "ribossomo"
+      ]
+    },
+    {
+      "id": 8,
+      "nome": "Neurônio",
+      "nomeImagem": "Neuronio",
+      "descricao": "Célula do sistema nervoso.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Excitável"
+      ],
+      "funcoes": [
+        "Transmissão de impulsos nervosos"
+      ],
+      "organelas": [
+        "axonio",
+        "citoplasma",
+        "dendrito",
+        "dna",
+        "membrana_celular",
+        "membrana_nuclear",
+        "mitocondria",
+        "ribossomo"
+      ]
+    },
+    {
+      "id": 9,
+      "nome": "Neutrófilo",
+      "nomeImagem": "Neutrofilo",
+      "descricao": "Tipo de leucócito, linha de frente da defesa imune.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 1,
+      "propriedades": [
+        "Eucarionte",
+        "Fagocitária"
+      ],
+      "funcoes": [
+        "Defesa do organismo",
+        "Fagocitose"
+      ],
+      "organelas": [
+        "granulos",
+        "mitocondria",
+        "nucleo",
+        "nucleo_ferradura"
+      ]
+    },
+    {
+      "id": 10,
+      "nome": "Célula Vegetal",
+      "nomeImagem": "Celula_Vegetal",
+      "descricao": "Modelo de célula eucarionte vegetal.",
+      "celula": true,
+      "nivelDificuldade": 1,
+      "reinoId": 2,
+      "propriedades": [
+        "Eucarionte",
+        "Autótrofo",
+        "Parede Celular de Celulose"
+      ],
+      "funcoes": [
+        "Fotossíntese",
+        "Respiração Celular"
+      ],
+      "organelas": [
+        "cloroplasto",
+        "complexo_golgiense",
+        "lisossomo",
+        "mitocondria",
+        "nucleo",
+        "nucleolo",
+        "reticulo_endoplasmatico",
+        "ribossomo",
+        "vacuolo"
+      ]
+    },
+    {
+      "id": 11,
+      "nome": "Célula-Guarda",
+      "nomeImagem": "Celula_Guarda",
+      "descricao": "Controla a abertura e fechamento dos estômatos.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 2,
+      "propriedades": [
+        "Eucarionte",
+        "Autótrofo"
+      ],
+      "funcoes": [
+        "Trocas gasosas",
+        "Controle hídrico"
+      ],
+      "organelas": [
+        "cloroplasto",
+        "epiderme",
+        "nucleo",
+        "ostiolo"
+      ]
+    },
+    {
+      "id": 12,
+      "nome": "Candida albicans",
+      "nomeImagem": "Candida_albicans",
+      "descricao": "Fungo do tipo levedura, pode ser patogênico.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 3,
+      "propriedades": [
+        "Eucarionte",
+        "Unicelular",
+        "Parede Celular de Quitina"
+      ],
+      "funcoes": [
+        "Fermentação",
+        "Decomposição"
+      ],
+      "organelas": [
+        "broto",
+        "complexo_golgiense",
+        "dna",
+        "membrana_celular",
+        "membrana_nuclear",
+        "mitocondria",
+        "parede_celular",
+        "ribossomo",
+        "vacuolo"
+      ]
+    },
+    {
+      "id": 13,
+      "nome": "Rhizopus sp",
+      "nomeImagem": "Rhizopus_sp",
+      "descricao": "Gênero de bolores comuns em pães e frutas.",
+      "celula": true,
+      "nivelDificuldade": 1,
+      "reinoId": 3,
+      "propriedades": [
+        "Eucarionte",
+        "Multicelular",
+        "Parede Celular de Quitina"
+      ],
+      "funcoes": [
+        "Decomposição"
+      ],
+      "organelas": [
+        "citoplasma",
+        "dna",
+        "esporos",
+        "membrana_celular",
+        "membrana_nuclear",
+        "mitocondria",
+        "parede_celular",
+        "reticulo_endoplasmatico",
+        "vacuolo"
+      ]
+    },
+    {
+      "id": 14,
+      "nome": "Chlamydomonas sp",
+      "nomeImagem": "Chlamydomonas_sp",
+      "descricao": "Gênero de algas verdes unicelulares.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 4,
+      "propriedades": [
+        "Eucarionte",
+        "Unicelular",
+        "Autótrofo",
+        "Móvel"
+      ],
+      "funcoes": [
+        "Fotossíntese",
+        "Locomoção"
+      ],
+      "organelas": [
+        "cloroplasto",
+        "complexo_golgiense",
+        "flagelo",
+        "grao_de_amido",
+        "mitocondria",
+        "nucleo",
+        "pirenoide",
+        "vacuolo"
+      ]
+    },
+    {
+      "id": 15,
+      "nome": "Paramecium sp",
+      "nomeImagem": "Paramecio",
+      "descricao": "Protozoário ciliado de água doce.",
+      "celula": true,
+      "nivelDificuldade": 2,
+      "reinoId": 4,
+      "propriedades": [
+        "Eucarionte",
+        "Unicelular",
+        "Móvel"
+      ],
+      "funcoes": [
+        "Locomoção",
+        "Fagocitose"
+      ],
+      "organelas": [
+        "abertura_bucal",
+        "boca_celular",
+        "canal_radial",
+        "cilios",
+        "citoplasma",
+        "macronucleo",
+        "membrana_plasmatica",
+        "micronucleo",
+        "poro_anal",
+        "sulco_oral",
+        "vacuolo_contractil",
+        "vacuolo_de_alimento"
+      ]
+    },
+    {
+      "id": 16,
+      "nome": "Plasmodium vivax",
+      "nomeImagem": "Plasmodium_vivax",
+      "descricao": "Protozoário causador de uma forma de malária.",
+      "celula": true,
+      "nivelDificuldade": 3,
+      "reinoId": 4,
+      "propriedades": [
+        "Eucarionte",
+        "Unicelular",
+        "Parasita"
+      ],
+      "funcoes": [
+        "Ciclo de vida complexo"
+      ],
+      "organelas": [
+        "apicoplasto",
+        "citoplasma",
+        "complexo_golgiense",
+        "granulo_denso",
+        "mitocondria",
+        "nucleo",
+        "reticulo_endoplasmatico",
+        "roptria"
+      ]
+    },
+    {
+      "id": 17,
+      "nome": "Trypanosoma cruzi",
+      "nomeImagem": "Trypanosoma_cruzi",
+      "descricao": "Protozoário flagelado causador da Doença de Chagas.",
+      "celula": true,
+      "nivelDificuldade": 3,
+      "reinoId": 4,
+      "propriedades": [
+        "Eucarionte",
+        "Unicelular",
+        "Móvel",
+        "Parasita"
+      ],
+      "funcoes": [
+        "Locomoção"
+      ],
+      "organelas": [
+        "complexo_golgiense",
+        "dna",
+        "membrana_nuclear",
+        "membrana_ondulatoria",
+        "mitocondria",
+        "reticulo_endoplasmatico",
+        "ribossomo",
+        "vacuolo"
+      ]
+    },
+    {
+      "id": 18,
+      "nome": "Escherichia coli",
+      "nomeImagem": "Escherichia_coli",
+      "descricao": "Bactéria comum no intestino de mamíferos.",
+      "celula": true,
+      "nivelDificuldade": 1,
+      "reinoId": 5,
+      "propriedades": [
+        "Procarionte",
+        "Unicelular"
+      ],
+      "funcoes": [
+        "Fermentação",
+        "Respiração anaeróbica"
+      ],
+      "organelas": [
+        "citoplasma",
+        "dna",
+        "fimbria",
+        "membrana_celular",
+        "parede_celular",
+        "plasmidio",
+        "ribossomo"
+      ]
+    },
+    {
+      "id": 19,
+      "nome": "Streptococcus sp",
+      "nomeImagem": "Streptococcus_sp",
+      "descricao": "Gênero de bactérias em forma de coco, em cadeias.",
+      "celula": true,
+      "nivelDificuldade": 1,
+      "reinoId": 5,
+      "propriedades": [
+        "Procarionte",
+        "Unicelular"
+      ],
+      "funcoes": [
+        "Fermentação"
+      ],
+      "organelas": [
+        "citoplasma",
+        "dna",
+        "glicocalice",
+        "membrana_plasmatica",
+        "parede_celular",
+        "ribossomo"
+      ]
+    },
+    {
+      "id": 20,
+      "nome": "Treponema pallidum",
+      "nomeImagem": "Treponema_pallidum",
+      "descricao": "Bactéria em forma de espiral, causadora da sífilis.",
+      "celula": true,
+      "nivelDificuldade": 3,
+      "reinoId": 5,
+      "propriedades": [
+        "Procarionte",
+        "Unicelular",
+        "Móvel"
+      ],
+      "funcoes": [
+        "Locomoção"
+      ],
+      "organelas": [
+        "citoplasma",
+        "dna",
+        "flagelo_axial",
+        "membrana_celular",
+        "parede_celular",
+        "plasmidio",
+        "ribossomo"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package br.edu.ifsp.pep.service;
 
 import br.edu.ifsp.pep.model.Carta;
+import br.edu.ifsp.pep.model.EstruturaCelular;
 import br.edu.ifsp.pep.model.Pergunta;
 import br.edu.ifsp.pep.model.Pergunta.CategoriaPergunta;
 
@@ -8,27 +9,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static br.edu.ifsp.pep.model.EstruturaCelular.*;
+
 public class PerguntaService {
 
     private static String normalizar(String valor) {
         return valor == null ? "" : valor.trim().toLowerCase(Locale.ROOT);
     }
 
-    private static boolean possuiToken(Carta carta, String tokenEsperado) {
-        if (carta == null || carta.organelas() == null) {
-            return false;
-        }
-        String alvo = normalizar(tokenEsperado);
-        return carta.organelas().stream().anyMatch(o -> normalizar(o).equals(alvo));
+    private static boolean possui(Carta carta, EstruturaCelular estrutura) {
+        return carta != null && carta.possuiEstrutura(estrutura);
     }
 
-    private static boolean possuiAlgumToken(Carta carta, String... tokensEsperados) {
-        if (carta == null || carta.organelas() == null) {
+    private static boolean possuiAlguma(Carta carta, EstruturaCelular... estruturas) {
+        if (carta == null) {
             return false;
         }
-        for (String token : tokensEsperados) {
-            String alvo = normalizar(token);
-            if (carta.organelas().stream().anyMatch(o -> normalizar(o).equals(alvo))) {
+        for (EstruturaCelular estrutura : estruturas) {
+            if (carta.possuiEstrutura(estrutura)) {
                 return true;
             }
         }
@@ -72,146 +70,110 @@ public class PerguntaService {
 
         // --- Perguntas sobre Estruturas Gerais e Organelas ---
         perguntas.add(new Pergunta(6, "Possui Núcleo definido representado na carta? (Núcleo e/ou Membrana Nuclear)",
-                carta -> possuiAlgumToken(carta, "nucleo", "nucleo_ferradura", "membrana_nuclear", "macronucleo", "micronucleo"),
+                carta -> possuiAlguma(carta, NUCLEO, NUCLEO_FERRADURA, MEMBRANA_NUCLEAR, MACRONUCLEO, MICRONUCLEO),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(7, "Possui Mitocôndria representada na carta?",
-                carta -> possuiToken(carta, "mitocondria"),
+                carta -> possui(carta, MITOCONDRIA),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(8, "Possui Complexo Golgiense representado na carta?",
-                carta -> possuiToken(carta, "complexo_golgiense"),
+                carta -> possui(carta, COMPLEXO_GOLGIENSE),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(9, "Possui Membrana Plasmática representada na carta?",
-                carta -> possuiToken(carta, "membrana_plasmatica"),
+                carta -> possui(carta, MEMBRANA_PLASMATICA),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(10, "Possui Membrana Celular representada na carta?",
-                carta -> possuiToken(carta, "membrana_celular"),
+                carta -> possui(carta, MEMBRANA_CELULAR),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(11, "Possui Parede Celular representada na carta?",
-                carta -> possuiToken(carta, "parede_celular"),
+                carta -> possui(carta, PAREDE_CELULAR),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(12, "Possui Retículo Endoplasmático representado na carta?",
-                carta -> possuiToken(carta, "reticulo_endoplasmatico"),
+                carta -> possui(carta, RETICULO_ENDOPLASMATICO),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(13, "Possui Vacúolo representado na carta?",
-                carta -> possuiAlgumToken(carta, "vacuolo", "vacuolo_contractil", "vacuolo_de_alimento"),
+                carta -> possuiAlguma(carta, VACUOLO, VACUOLO_CONTRACTIL, VACUOLO_DE_ALIMENTO),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(14, "Possui Cloroplasto representado na carta? (para fotossíntese)",
-                carta -> possuiToken(carta, "cloroplasto"),
+                carta -> possui(carta, CLOROPLASTO),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(15, "Possui Lisossomos representados na carta? (para digestão celular)",
-                carta -> possuiToken(carta, "lisossomo"),
+                carta -> possui(carta, LISOSSOMO),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(16, "Possui Nucléolo representado na carta?",
-                carta -> possuiToken(carta, "nucleolo"),
+                carta -> possui(carta, NUCLEOLO),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(17, "Possui Microvilosidades representadas na carta?",
-                carta -> possuiToken(carta, "microvilosidades"),
+                carta -> possui(carta, MICROVILOSIDADES),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(18, "Possui Plasmídio representado na carta?",
-                carta -> possuiToken(carta, "plasmidio"),
+                carta -> possui(carta, PLASMIDIO),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
 
         // --- Perguntas específicas (ESPECIFICAS) ---
-
-        // Adipócito
         perguntas.add(new Pergunta(19, "A célula possui Reserva de Gordura representada na carta?",
-                carta -> possuiToken(carta, "reserva_de_gordura"),
+                carta -> possui(carta, RESERVA_DE_GORDURA),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Candida albicans
         perguntas.add(new Pergunta(20, "A célula possui Broto representado na carta?",
-                carta -> possuiToken(carta, "broto"),
+                carta -> possui(carta, BROTO),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Célula Animal
         perguntas.add(new Pergunta(21, "A célula possui Centríolo e Citoesqueleto representados na carta?",
-                carta -> possuiToken(carta, "centriolo") && possuiToken(carta, "citoesqueleto"),
+                carta -> possui(carta, CENTRIOLO) && possui(carta, CITOESQUELETO),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Célula B Pancreática
         perguntas.add(new Pergunta(22, "A célula produz Insulina (representada na carta)?",
-                carta -> possuiToken(carta, "insulina"),
+                carta -> possui(carta, INSULINA),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Célula Caliciforme
         perguntas.add(new Pergunta(23, "A célula possui Vesícula Secretora representada na carta?",
-                carta -> possuiToken(carta, "vesicula_secretora"),
+                carta -> possui(carta, VESICULA_SECRETORA),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Célula de Leydig
         perguntas.add(new Pergunta(24, "A célula possui Gotículas Lipídicas representadas na carta?",
-                carta -> possuiToken(carta, "goticulas_lipidicas"),
+                carta -> possui(carta, GOTICULAS_LIPIDICAS),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Célula-Guarda
         perguntas.add(new Pergunta(25, "A célula possui Ostíolo e Epiderme representados na carta?",
-                carta -> possuiToken(carta, "ostiolo") && possuiToken(carta, "epiderme"),
+                carta -> possui(carta, OSTIOLO) && possui(carta, EPIDERME),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Chlamydomonas sp
         perguntas.add(new Pergunta(26, "A célula possui Pirenoide e Grão de Amido representados na carta?",
-                carta -> possuiToken(carta, "pirenoide") && possuiToken(carta, "grao_de_amido"),
+                carta -> possui(carta, PIRENOIDE) && possui(carta, GRAO_DE_AMIDO),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Escherichia coli
         perguntas.add(new Pergunta(27, "A célula possui Fímbria representada na carta?",
-                carta -> possuiToken(carta, "fimbria"),
+                carta -> possui(carta, FIMBRIA),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Macrófago
         perguntas.add(new Pergunta(28, "A célula possui Pseudópode representado na carta?",
-                carta -> possuiToken(carta, "pseudopode"),
+                carta -> possui(carta, PSEUDOPODE),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Neurônio
         perguntas.add(new Pergunta(29, "A célula possui Axônio e Dendrito representados na carta?",
-                carta -> possuiToken(carta, "axonio") && possuiToken(carta, "dendrito"),
+                carta -> possui(carta, AXONIO) && possui(carta, DENDRITO),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Neutrófilo
         perguntas.add(new Pergunta(30, "A célula possui um núcleo em formato de ferradura representado na carta?",
-                carta -> possuiToken(carta, "nucleo_ferradura"),
+                carta -> possui(carta, NUCLEO_FERRADURA),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Paramecium sp
         perguntas.add(new Pergunta(31, "A célula possui Cílios representados na carta?",
-                carta -> possuiToken(carta, "cilios"),
+                carta -> possui(carta, CILIOS),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Plasmodium vivax
         perguntas.add(new Pergunta(32, "A célula possui Roptria representada na carta?",
-                carta -> possuiToken(carta, "roptria"),
+                carta -> possui(carta, ROPTRIA),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Rhizopus sp
         perguntas.add(new Pergunta(33, "A célula possui Esporos representados na carta?",
-                carta -> possuiToken(carta, "esporos"),
+                carta -> possui(carta, ESPOROS),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Streptococcus sp
         perguntas.add(new Pergunta(34, "A célula possui Glicocálice representado na carta?",
-                carta -> possuiToken(carta, "glicocalice"),
+                carta -> possui(carta, GLICOCALICE),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Treponema pallidum
         perguntas.add(new Pergunta(35, "A célula possui Flagelo Axial representado na carta?",
-                carta -> possuiToken(carta, "flagelo_axial"),
+                carta -> possui(carta, FLAGELO_AXIAL),
                 CategoriaPergunta.ESPECIFICAS));
-
-        // Trypanosoma cruzi
         perguntas.add(new Pergunta(36, "A célula possui Membrana Ondulatória representada na carta?",
-                carta -> possuiToken(carta, "membrana_ondulatoria"),
+                carta -> possui(carta, MEMBRANA_ONDULATORIA),
                 CategoriaPergunta.ESPECIFICAS));
 
         // --- Estruturas básicas reincluídas (critério visual: representado na carta) ---
         perguntas.add(new Pergunta(37, "Possui Ribossomo representado na carta?",
-                carta -> possuiToken(carta, "ribossomo"),
+                carta -> possui(carta, RIBOSSOMO),
                 CategoriaPergunta.ORGANELAS));
         perguntas.add(new Pergunta(38, "Possui Citoplasma representado na carta?",
-                carta -> possuiToken(carta, "citoplasma"),
+                carta -> possui(carta, CITOPLASMA),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(39, "Possui DNA representado na carta?",
-                carta -> possuiToken(carta, "dna"),
+                carta -> possui(carta, DNA),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
 
         return perguntas;

@@ -1,0 +1,350 @@
+[
+  {
+    "token": "citoplasma",
+    "nome": "Citoplasma",
+    "definicao": "Região interna da célula preenchida pelo citosol onde ocorrem reações metabólicas e ficam imersas as organelas e estruturas celulares. Presente em toda célula viva (nem sempre rotulado em todas as cartas).",
+    "categoria": "ENVOLTORIO_CITOPLASMA"
+  },
+  {
+    "token": "membrana_plasmatica",
+    "nome": "Membrana Plasmática",
+    "definicao": "Bicamada lipídica com proteínas que envolve a célula e controla a entrada e saída de substâncias. Biologicamente é sinônimo de 'Membrana Celular' — nas cartas, ambos os rótulos aparecem conforme a ilustração original.",
+    "categoria": "ENVOLTORIO_CITOPLASMA"
+  },
+  {
+    "token": "membrana_celular",
+    "nome": "Membrana Celular",
+    "definicao": "Outro nome para a membrana plasmática: barreira seletiva que separa o meio interno do externo. Biologicamente é sinônimo de 'Membrana Plasmática'; nas perguntas da Fase 1, verifique qual rótulo está representado na carta.",
+    "categoria": "ENVOLTORIO_CITOPLASMA"
+  },
+  {
+    "token": "parede_celular",
+    "nome": "Parede Celular",
+    "definicao": "Camada rígida externa à membrana plasmática que dá sustentação e proteção (celulose em plantas, quitina em fungos e peptideoglicano em bactérias). Nas perguntas, vale quando está rotulada na carta.",
+    "categoria": "ENVOLTORIO_CITOPLASMA"
+  },
+  {
+    "token": "glicocalice",
+    "nome": "Glicocálice",
+    "definicao": "Revestimento externo rico em carboidratos que protege bactérias e outras células, auxiliando na adesão a superfícies e na defesa contra o sistema imune.",
+    "categoria": "ENVOLTORIO_CITOPLASMA"
+  },
+  {
+    "token": "membrana_ondulatoria",
+    "nome": "Membrana Ondulatória",
+    "definicao": "Prega flexível da membrana ligada ao flagelo em protozoários como o Trypanosoma cruzi, auxiliando na locomoção em meios líquidos viscosos (como o sangue).",
+    "categoria": "ENVOLTORIO_CITOPLASMA"
+  },
+  {
+    "token": "mitocondria",
+    "nome": "Mitocôndria",
+    "definicao": "Organela de dupla membrana responsável pela respiração celular aeróbica e pela produção de grande parte do ATP (energia) em células eucariontes. Possui DNA e ribossomos próprios.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "complexo_golgiense",
+    "nome": "Complexo Golgiense",
+    "definicao": "Conjunto de bolsas membranosas empilhadas que modifica (como em etapas finais da glicosilação), empacota e endereça proteínas e lipídeos para secreção ou outras organelas.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "reticulo_endoplasmatico",
+    "nome": "Retículo Endoplasmático",
+    "definicao": "Rede de membranas ligada ao envoltório nuclear. A porção rugosa (com ribossomos) sintetiza proteínas; a porção lisa produz lipídeos, armazena cálcio e atua na detoxificação.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "ribossomo",
+    "nome": "Ribossomo",
+    "definicao": "Estrutura responsável pela síntese de proteínas (tradução do RNAm). Presente em TODAS as células — procariontes e eucariontes — sendo a única organela não membranosa comum a bactérias.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "lisossomo",
+    "nome": "Lisossomo",
+    "definicao": "Vesícula com enzimas digestivas ácidas que degradam partículas vindas de fora (heterofagia) e componentes internos envelhecidos (autofagia). Clássico em células animais; em vegetais, esse papel é desempenhado principalmente pelo vacúolo central.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "vacuolo",
+    "nome": "Vacúolo",
+    "definicao": "Compartimento membranoso que armazena água, nutrientes e pigmentos, regula o pH e ajuda no equilíbrio osmótico e digestão em plantas, fungos e protistas.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "vacuolo_contractil",
+    "nome": "Vacúolo Contrátil",
+    "definicao": "Vacúolo especializado em protozoários de água doce (como Paramecium sp) que bombeia o excesso de água para fora da célula, evitando seu rompimento.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "vacuolo_de_alimento",
+    "nome": "Vacúolo de Alimento",
+    "definicao": "Vesícula formada após a captura de partículas alimentares (fagocitose), onde enzimas digerem o alimento dentro do protozoário.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "cloroplasto",
+    "nome": "Cloroplasto",
+    "definicao": "Organela com clorofila onde ocorre a fotossíntese em células vegetais e algas eucariontes (como Chlamydomonas sp), convertendo energia luminosa em energia química.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "centriolo",
+    "nome": "Centríolo",
+    "definicao": "Estrutura cilíndrica formada por microtúbulos presente em células animais; organiza o centrossomo, importante na divisão celular e na formação de cílios e flagelos.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "citoesqueleto",
+    "nome": "Citoesqueleto",
+    "definicao": "Rede de filamentos de actina, microtúbulos e filamentos intermediários que sustenta a forma celular, dá resistência mecânica e permite movimento e transporte interno.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "apicoplasto",
+    "nome": "Apicoplasto",
+    "definicao": "Organela vestigial não fotossintética exclusiva de protozoários apicomplexos (como Plasmodium vivax), essencial para a síntese de lipídeos e sobrevivência do parasita.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "vesicula_secretora",
+    "nome": "Vesícula Secretora",
+    "definicao": "Pequena bolsa membranosa que transporta substâncias produzidas pela célula (como muco ou hormônios) até a membrana plasmática para serem liberadas.",
+    "categoria": "ORGANELA"
+  },
+  {
+    "token": "nucleo",
+    "nome": "Núcleo",
+    "definicao": "Compartimento delimitado por membrana presente em células eucariontes que abriga a maior parte do DNA e coordena a atividade celular.",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "nucleo_ferradura",
+    "nome": "Núcleo em Ferradura",
+    "definicao": "Rótulo usado na carta do Neutrófilo para indicar o núcleo curvado representado na ilustração. Biologicamente, neutrófilos maduros costumam ter núcleo multilobulado (segmentado); o formato em bastonete/ferradura é típico de formas jovens.",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "nucleolo",
+    "nome": "Nucléolo",
+    "definicao": "Região densa dentro do núcleo eucariótico especializada na síntese de RNA ribossômico e na montagem inicial das subunidades dos ribossomos.",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "membrana_nuclear",
+    "nome": "Membrana Nuclear",
+    "definicao": "Também chamada de carioteca ou envoltório nuclear: dupla membrana com poros que separa o núcleo do citoplasma nas células eucariontes.",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "dna",
+    "nome": "DNA",
+    "definicao": "Ácido desoxirribonucleico: molécula que carrega as instruções genéticas de todo ser vivo celular (no núcleo em eucariontes e disperso no nucleoide em procariontes).",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "plasmidio",
+    "nome": "Plasmídeo",
+    "definicao": "Pequena molécula circular de DNA extracromossômico comum em muitas bactérias, frequentemente associada à resistência a antibióticos.",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "macronucleo",
+    "nome": "Macronúcleo",
+    "definicao": "Núcleo maior encontrado em ciliados como o Paramecium sp, responsável por controlar o metabolismo e o funcionamento cotidiano da célula.",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "micronucleo",
+    "nome": "Micronúcleo",
+    "definicao": "Núcleo menor presente em ciliados como o Paramecium sp, responsável pela reprodução e preservação do material genético hereditário.",
+    "categoria": "NUCLEO_GENETICA"
+  },
+  {
+    "token": "microvilosidades",
+    "nome": "Microvilosidades",
+    "definicao": "Dobras finas da membrana plasmática em forma de 'dedos' que aumentam drasticamente a área de superfície, facilitando absorção ou secreção em epitélios.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "pseudopode",
+    "nome": "Pseudópode",
+    "definicao": "Prolongamento temporário do citoplasma ('falso pé') usado por células como macrófagos para se locomover e englobar partículas (fagocitose).",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "axonio",
+    "nome": "Axônio",
+    "definicao": "Prolongamento longo e geralmente único do neurônio que conduz impulsos nervosos para longe do corpo celular em direção a outras células.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "dendrito",
+    "nome": "Dendrito",
+    "definicao": "Ramificação do neurônio especializada em receber sinais e estímulos químicos de outros neurônios e transmiti-los ao corpo celular.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "cilios",
+    "nome": "Cílios",
+    "definicao": "Filamentos curtos e numerosos na superfície celular que batem de forma coordenada para locomoção (como em Paramecium sp) ou movimentação de fluidos.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "flagelo",
+    "nome": "Flagelo",
+    "definicao": "Apêndice longo em forma de chicote usado para locomoção em meios líquidos por certas algas (como Chlamydomonas sp), protozoários e gametas.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "flagelo_axial",
+    "nome": "Flagelo Axial",
+    "definicao": "Filamento interno presente em bactérias espiraladas (espiroquetas, como Treponema pallidum) que gira ao redor da célula e permite seu deslocamento em 'saca-rolhas'.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "fimbria",
+    "nome": "Fímbria",
+    "definicao": "Filamentos curtos e numerosos na superfície de bactérias como Escherichia coli que permitem adesão a tecidos e superfícies.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "roptria",
+    "nome": "Roptria",
+    "definicao": "Organela secretora em forma de clava de protozoários apicomplexos (como Plasmodium vivax) usada para invadir a célula hospedeira.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "granulo_denso",
+    "nome": "Grânulo Denso",
+    "definicao": "Vesícula secretora encontrada em apicomplexos como Plasmodium vivax que libera proteínas após a invasão da célula hospedeira.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "granulos",
+    "nome": "Grânulos",
+    "definicao": "Vesículas citoplasmáticas cheias de enzimas e substâncias antimicrobianas presentes em leucócitos como o neutrófilo para combater invasores.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "abertura_bucal",
+    "nome": "Abertura Bucal",
+    "definicao": "Região de entrada do alimento em protozoários ciliados (como Paramecium sp), situada ao final do sulco oral.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "boca_celular",
+    "nome": "Boca Celular (Citóstoma)",
+    "definicao": "Ponto específico da superfície de certos protozoários onde o alimento entra na célula para formar vacúolos de alimento.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "canal_radial",
+    "nome": "Canal Radial",
+    "definicao": "Conduto que coleta água do citoplasma e a conduz até o vacúolo contrátil em protozoários ciliados como Paramecium sp.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "poro_anal",
+    "nome": "Poro Anal (Citoprocto)",
+    "definicao": "Região da membrana de protozoários ciliados por onde são eliminados os resíduos não digeridos dos vacúolos de alimento.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "sulco_oral",
+    "nome": "Sulco Oral",
+    "definicao": "Depressão revestida por cílios na superfície do Paramecium sp que direciona partículas de alimento até a abertura bucal.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "ostiolo",
+    "nome": "Ostíolo",
+    "definicao": "Abertura (poro) do estômato delimitada pelas células-guarda nas folhas, por onde ocorrem trocas gasosas (CO₂, O₂) e transpiração.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "epiderme",
+    "nome": "Epiderme Vegetal",
+    "definicao": "Camada externa de células que reveste folhas e caules jovens, onde ficam inseridos os estômatos e suas células-guarda.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "pirenoide",
+    "nome": "Pirenoide",
+    "definicao": "Região rica em enzimas dentro do cloroplasto de algas como Chlamydomonas sp que concentra CO₂ para a fotossíntese e acumula amido ao redor.",
+    "categoria": "ESTRUTURA_ESPECIALIZADA"
+  },
+  {
+    "token": "atp",
+    "nome": "ATP",
+    "definicao": "Adenosina trifosfato: principal molécula transportadora de energia usada pela célula; na célula beta pancreática, o aumento de ATP dispara o fechamento dos canais de K⁺.",
+    "categoria": "MOLECULA_CANAL"
+  },
+  {
+    "token": "ca++",
+    "nome": "Íons Cálcio (Ca²⁺)",
+    "definicao": "Mensageiros químicos essenciais; quando entram na célula beta pancreática pelos canais VDCC, estimulam a liberação das vesículas de insulina.",
+    "categoria": "MOLECULA_CANAL"
+  },
+  {
+    "token": "glucose",
+    "nome": "Glicose (Glucose)",
+    "definicao": "Açúcar simples usado como principal fonte de energia celular; sua elevação no sangue sinaliza à célula beta pancreática a secreção de insulina.",
+    "categoria": "MOLECULA_CANAL"
+  },
+  {
+    "token": "glut2",
+    "nome": "GLUT2",
+    "definicao": "Proteína transportadora de glicose presente na membrana da célula beta pancreática que permite a entrada da glicose do sangue para o citoplasma.",
+    "categoria": "MOLECULA_CANAL"
+  },
+  {
+    "token": "insulina",
+    "nome": "Insulina",
+    "definicao": "Hormônio proteico produzido e secretado pelas células beta do pâncreas que reduz a glicose no sangue facilitando sua entrada em outros tecidos.",
+    "categoria": "MOLECULA_CANAL"
+  },
+  {
+    "token": "k+",
+    "nome": "Íons Potássio (K⁺)",
+    "definicao": "Íons controlados por canais sensíveis a ATP na célula beta pancreática; quando esses canais se fecham, a membrana despolariza e aciona a entrada de Ca²⁺.",
+    "categoria": "MOLECULA_CANAL"
+  },
+  {
+    "token": "vdcc",
+    "nome": "VDCC (Canal de Cálcio)",
+    "definicao": "Canal de cálcio dependente de voltagem na membrana plasmática: abre-se após a despolarização da célula beta pancreática, permitindo o influxo de Ca²⁺.",
+    "categoria": "MOLECULA_CANAL"
+  },
+  {
+    "token": "reserva_de_gordura",
+    "nome": "Reserva de Gordura",
+    "definicao": "Grande gota de lipídeos (triglicerídeos) que ocupa quase todo o interior do adipócito, armazenando energia e atuando como isolante térmico.",
+    "categoria": "MORFOLOGIA_OUTROS"
+  },
+  {
+    "token": "goticulas_lipidicas",
+    "nome": "Gotículas Lipídicas",
+    "definicao": "Pequenas reservas de lipídeos no citoplasma usadas como matéria-prima para síntese de hormônios esteroides, como a testosterona na célula de Leydig.",
+    "categoria": "MORFOLOGIA_OUTROS"
+  },
+  {
+    "token": "grao_de_amido",
+    "nome": "Grão de Amido",
+    "definicao": "Reserva energética de carboidratos (polissacarídeo) armazenada ao redor do pirenoide em algas verdes como Chlamydomonas sp.",
+    "categoria": "MORFOLOGIA_OUTROS"
+  },
+  {
+    "token": "broto",
+    "nome": "Broto",
+    "definicao": "Saliente reprodutivo formado por leveduras (como Candida albicans) durante o brotamento, um tipo de reprodução assexuada.",
+    "categoria": "MORFOLOGIA_OUTROS"
+  },
+  {
+    "token": "esporos",
+    "nome": "Esporos",
+    "definicao": "Estruturas de reprodução e resistência produzidas por fungos como Rhizopus sp que germinam dando origem a novos indivíduos.",
+    "categoria": "MORFOLOGIA_OUTROS"
+  }
+]

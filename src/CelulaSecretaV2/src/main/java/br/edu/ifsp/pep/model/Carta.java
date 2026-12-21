@@ -13,7 +13,7 @@ public record Carta(
         Reino reino,
         List<String> propriedades,
         List<String> funcoes,
-        List<String> organelas
+        List<EstruturaCelular> organelas
 ) {
     public Carta {
         if (id <= 0) {
@@ -26,6 +26,10 @@ public record Carta(
         propriedades = propriedades == null ? List.of() : List.copyOf(propriedades);
         funcoes = funcoes == null ? List.of() : List.copyOf(funcoes);
         organelas = organelas == null ? List.of() : List.copyOf(organelas);
+    }
+
+    public boolean possuiEstrutura(EstruturaCelular estrutura) {
+        return estrutura != null && organelas.contains(estrutura);
     }
 
     @Override

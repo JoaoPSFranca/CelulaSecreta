@@ -1,7 +1,9 @@
 package br.edu.ifsp.pep.model;
 
+import java.util.Objects;
+
 public record OrganelaInfo(
-        String token,
+        EstruturaCelular estrutura,
         String nome,
         String definicao,
         CategoriaEstrutura categoria
@@ -26,9 +28,7 @@ public record OrganelaInfo(
     }
 
     public OrganelaInfo {
-        if (token == null || token.isBlank()) {
-            throw new IllegalArgumentException("Token não pode ser nulo ou vazio.");
-        }
+        Objects.requireNonNull(estrutura, "Estrutura não pode ser nula.");
         if (nome == null || nome.isBlank()) {
             throw new IllegalArgumentException("Nome não pode ser nulo ou vazio.");
         }
@@ -38,5 +38,9 @@ public record OrganelaInfo(
         if (categoria == null) {
             throw new IllegalArgumentException("Categoria não pode ser nula.");
         }
+    }
+
+    public String token() {
+        return estrutura.token();
     }
 }
