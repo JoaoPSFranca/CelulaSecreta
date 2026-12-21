@@ -79,17 +79,22 @@ O projeto adota arquitetura **cliente-servidor outbound-only** via WebSocket e J
 
 ### Como testar o multiplayer localmente com 2 instâncias
 
-1. Compile os módulos via POM agregador `src/pom.xml`:
+1. Empacote o servidor relay (Fat JAR executável, sem `dependency-reduced-pom.xml`) a partir da raiz do repositório:
    ```bash
-   cd src
-   mvn test-compile
+   mvn -f src/pom.xml -pl celula-secreta-protocol,celula-secreta-relay package -DskipTests
    ```
-2. Suba o servidor relay local (`127.0.0.1:8080/ws`, com healthcheck opcional na porta `8081`), a partir da raiz do repositório:
+2. Suba o servidor relay local (`127.0.0.1:8080/ws`, com healthcheck opcional na porta `8081`):
    ```bash
    RELAY_HOST=127.0.0.1 RELAY_PORT=8080 RELAY_HEALTH_PORT=8081 \
-     mvn -f src/pom.xml -pl celula-secreta-relay exec:java -Dexec.mainClass=br.edu.ifsp.pep.relay.RelayMain
+     java -jar src/celula-secreta-relay/target/celula-secreta-relay-4.2.0.jar
    ```
-   *(Requer `exec-maven-plugin` disponível no Maven, ou execute `br.edu.ifsp.pep.relay.RelayMain` diretamente pela IDE/classpath com `celula-secreta-relay`, `celula-secreta-protocol`, `jackson-*`, `Java-WebSocket` e `slf4j-simple`.)*
+   - **Precedência de porta (compatível com PaaS):** `RELAY_PORT` > `PORT` > `8080`.
+   - **Healthcheck HTTP (`RELAY_HEALTH_PORT`):** no `java -jar` o padrão já é `0` (desabilitado — por isso o comando local acima passa `8081` explicitamente); no `Dockerfile` o padrão é `8081`, bastando sobrescrever com `RELAY_HEALTH_PORT=0` em PaaS de porta única.
+   - **Build via Docker (a partir da raiz do repositório):**
+     ```bash
+     docker build -f src/celula-secreta-relay/Dockerfile -t celula-secreta-relay .
+     ```
+     *(A publicação oficial em produção `wss://` :443 permanece prevista para a etapa `R6`.)*
 3. Em dois terminais separados, inicie duas instâncias do cliente JavaFX apontando para o relay local (o padrão de desenvolvimento já é `ws://127.0.0.1:8080/ws`):
    ```bash
    cd src/CelulaSecretaV2
@@ -157,22 +162,21 @@ mvn -Pdocs javadoc:javadoc
 CelulaSecreta/
 ├── src/
 │   ├── pom.xml                     # POM agregador Maven (v4.2.0)
-│   ├── celula-secreta-protocol/    # Protocolo JSON fechado (Jackson), NetEnvelope e ChallengeValidator
-│   ├── celula-secreta-relay/       # Micro-servidor WebSocket leve em Java 21 (Java-WebSocket)
+│   ├── celula-secreta-protocol/    # Protocolo JSON fechado (Jackson), SeqReplayBuffer, challenges.json e ChallengeValidator
+│   ├── celula-secreta-relay/       # Micro-servidor WebSocket leve em Java 21 (Fat JAR + Dockerfile)
 │   └── CelulaSecretaV2/            # Cliente desktop (Java 21 + JavaFX 21)
 │       ├── pom.xml
 │       └── src/
 │           ├── main/java/br/edu/ifsp/pep/
 │           │   ├── App.java / Launcher.java
-│           │   ├── controller/     # MainController, MenuInicialController
+│           │   ├── controller/     # MainController, MenuInicialController, Phase1BoardView, ChallengeCoordinator, NetworkSessionHandler
 │           │   ├── logic/          # GameManager, Opponent, OpponentAI, AcaoOponente
-│           │   ├── model/          # Carta, Pergunta, Reino, Equipe, ChallengeItem, OrganelaInfo...
+│           │   ├── model/          # Carta, Pergunta, Reino, Equipe, EstruturaCelular, OrganelaInfo, Turno
 │           │   ├── network/        # ConnectionState, NetConfig, ReconnectPolicy, transporte WS
 │           │   ├── service/        # CartaService, PerguntaService, ChallengeService, GlossarioService
-│           │   ├── ui/             # UIManager, UIAlert, GlossarioModal, ClipboardUtils
-│           │   └── utills/         # DTOs de partida, desafio e revisão
-│           ├── main/resources/     # fxml/, css/, images/ (63 PNGs), META-INF/
-│           └── test/java/          # Testes JUnit 5 e GameDocsGenerator
+│           │   └── ui/             # UIManager, UIAlert, GlossarioModal, TutorialModal, GameAssetCache, FilterChipBar, UiRefs
+│           ├── main/resources/     # fxml/, css/ (base/board/modals/challenge), data/ (cartas/glossario JSON), images/ (63 PNGs), META-INF/
+│           └── test/java/          # Testes JUnit 5, ProjectPaths e GameDocsGenerator
 ├── docs/                           # Catálogos gerados, protocolo JSON e guia para TI escolar
 ├── PrivacyPolicy/                  # Política de Privacidade (HTML — atualização pós-relay prevista para R5/R6)
 ├── assets-design/                  # Arquivos-fonte de arte (PSD/SVG/JPG/ícones — ver assets-design/README.md)

@@ -1,0 +1,30 @@
+# Normalização padrão de quebras de linha
+* text=auto eol=lf
+
+# Arquivos de texto com LF obrigatório
+*.java text eol=lf
+*.xml text eol=lf
+*.fxml text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+*.txt text eol=lf
+*.properties text eol=lf
+mvnw text eol=lf
+Dockerfile text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# Scripts Windows com CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binários
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.psd binary
+*.jar binary
+*.xlsx binary
