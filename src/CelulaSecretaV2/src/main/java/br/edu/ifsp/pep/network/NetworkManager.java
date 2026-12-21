@@ -13,7 +13,7 @@ import java.util.function.Consumer;
  * Fachada de rede sobre {@link GameTransport} (por padrão {@link RelayWebSocketTransport}).
  * Encaminha todos os callbacks de {@link TransportListener} para a JavaFX Application Thread.
  */
-public class NetworkManager {
+public class NetworkManager implements AutoCloseable {
 
     private final GameTransport transport;
     private final Consumer<Runnable> uiDispatcher;
@@ -58,7 +58,9 @@ public class NetworkManager {
         transport.close();
     }
 
+    @Override
     public void close() {
+        disconnect("Encerrado");
         shutdown();
     }
 
@@ -78,139 +80,28 @@ public class NetworkManager {
         return transport.getState() == ConnectionState.CONNECTED;
     }
 
-    private void dispatch(Runnable action) {
-        uiDispatcher.accept(action);
+    private void notifyListener(Consumer<TransportListener> callback) {
+        uiDispatcher.accept(() -> {
+            TransportListener l = listener;
+            if (l != null) {
+                callback.accept(l);
+            }
+        });
     }
 
     private final class UiBridgingListener implements TransportListener {
-        @Override
-        public void onStateChanged(ConnectionState state) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onStateChanged(state);
-                }
-            });
-        }
-
-        @Override
-        public void onRoomCreated(String roomCode, String contentVersion, int ttlSeconds) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onRoomCreated(roomCode, contentVersion, ttlSeconds);
-                }
-            });
-        }
-
-        @Override
-        public void onPeerJoined(String role, String roomCode) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerJoined(role, roomCode);
-                }
-            });
-        }
-
-        @Override
-        public void onRoomReady(String startingRole, String roomCode) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onRoomReady(startingRole, roomCode);
-                }
-            });
-        }
-
-        @Override
-        public void onGameMessage(NetEnvelope envelope) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onGameMessage(envelope);
-                }
-            });
-        }
-
-        @Override
-        public void onReconnecting(int attempt, Duration nextDelay) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onReconnecting(attempt, nextDelay);
-                }
-            });
-        }
-
-        @Override
-        public void onReconnected(String role) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onReconnected(role);
-                }
-            });
-        }
-
-        @Override
-        public void onPeerReconnecting(String role, int graceSeconds) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerReconnecting(role, graceSeconds);
-                }
-            });
-        }
-
-        @Override
-        public void onPeerReconnected(String role) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerReconnected(role);
-                }
-            });
-        }
-
-        @Override
-        public void onPeerDisconnected(String role, String reason) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerDisconnected(role, reason);
-                }
-            });
-        }
-
-        @Override
-        public void onResyncRequired(String reason) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onResyncRequired(reason);
-                }
-            });
-        }
-
-        @Override
-        public void onDisconnected(String reason) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onDisconnected(reason);
-                }
-            });
-        }
-
-        @Override
-        public void onError(ErrorCode code, String message) {
-            dispatch(() -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onError(code, message);
-                }
-            });
-        }
+        @Override public void onStateChanged(ConnectionState state) { notifyListener(l -> l.onStateChanged(state)); }
+        @Override public void onRoomCreated(String code, String v, int ttl) { notifyListener(l -> l.onRoomCreated(code, v, ttl)); }
+        @Override public void onPeerJoined(String role, String code) { notifyListener(l -> l.onPeerJoined(role, code)); }
+        @Override public void onRoomReady(String startRole, String code) { notifyListener(l -> l.onRoomReady(startRole, code)); }
+        @Override public void onGameMessage(NetEnvelope env) { notifyListener(l -> l.onGameMessage(env)); }
+        @Override public void onReconnecting(int attempt, Duration delay) { notifyListener(l -> l.onReconnecting(attempt, delay)); }
+        @Override public void onReconnected(String role) { notifyListener(l -> l.onReconnected(role)); }
+        @Override public void onPeerReconnecting(String role, int grace) { notifyListener(l -> l.onPeerReconnecting(role, grace)); }
+        @Override public void onPeerReconnected(String role) { notifyListener(l -> l.onPeerReconnected(role)); }
+        @Override public void onPeerDisconnected(String role, String reason) { notifyListener(l -> l.onPeerDisconnected(role, reason)); }
+        @Override public void onResyncRequired(String reason) { notifyListener(l -> l.onResyncRequired(reason)); }
+        @Override public void onDisconnected(String reason) { notifyListener(l -> l.onDisconnected(reason)); }
+        @Override public void onError(ErrorCode code, String msg) { notifyListener(l -> l.onError(code, msg)); }
     }
 }

@@ -4,15 +4,12 @@ import br.edu.ifsp.pep.protocol.ErrorCode;
 import br.edu.ifsp.pep.protocol.MessageCodec;
 import br.edu.ifsp.pep.protocol.NetEnvelope;
 import br.edu.ifsp.pep.protocol.NetPayload;
+import br.edu.ifsp.pep.protocol.ProtocolConstants;
 import br.edu.ifsp.pep.protocol.ProtocolException;
 
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -25,113 +22,81 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
  * Transporte multiplayer baseado em {@link java.net.http.WebSocket} + JSON tipado ({@link MessageCodec}).
- * <ul>
- *   <li>Reagrupa fragmentos de {@code onText} com limite estrito de {@link NetConfig#maxFrameBytes()}.</li>
- *   <li>Serializa envios em fila FIFO (sem sobrepor chamadas a {@code sendText}).</li>
- *   <li>Executa heartbeat {@code PING}/{@code PONG} de aplicação e reconexão via {@link ReconnectPolicy}.</li>
- *   <li>Mantém {@code seq}/{@code lastAckSeq}, ring buffer outbound ({@value #RING_BUFFER_SIZE}) e deduplicação inbound.</li>
- *   <li>Nunca registra {@code resumeToken} ou carta secreta em logs.</li>
- * </ul>
+ * Delega acumulação de frames a {@link FragmentedFrameAccumulator}, envio FIFO a {@link SerializedFrameSender},
+ * heartbeat a {@link TransportHeartbeat} e estado/replay a {@link TransportSessionState}.
+ * Nunca registra {@code resumeToken} ou carta secreta em logs.
  */
 public final class RelayWebSocketTransport implements GameTransport {
 
-    public static final int RING_BUFFER_SIZE = 128;
+    public static final int RING_BUFFER_SIZE = ProtocolConstants.DEFAULT_RING_BUFFER_SIZE;
 
     private static final Logger LOG = Logger.getLogger(RelayWebSocketTransport.class.getName());
     private static final long DISCONNECT_FLUSH_MS = 250L;
 
     private final NetConfig config;
     private final ReconnectPolicy reconnectPolicy;
-    private final MessageCodec codec;
+    private final MessageCodec codec = new MessageCodec();
     private final ExecutorService httpExecutor;
     private final HttpClient httpClient;
+    private final BiFunction<URI, WebSocket.Listener, CompletableFuture<WebSocket>> socketOpener;
     private final ScheduledExecutorService scheduler;
 
     private final Object lifecycleLock = new Object();
-    private final Object seqLock = new Object();
-    private final Object sendLock = new Object();
-
     private final AtomicReference<ConnectionState> state = new AtomicReference<>(ConnectionState.DISCONNECTED);
     private final AtomicLong socketEpoch = new AtomicLong(0L);
+    private final TransportSessionState session = new TransportSessionState(RING_BUFFER_SIZE);
+    private final SerializedFrameSender frameSender;
+    private final TransportHeartbeat heartbeat;
 
     private volatile TransportListener listener;
     private volatile WebSocket activeSocket;
-    private volatile String roomCode;
-    private volatile String role;
-    private volatile String resumeToken;
-    private volatile boolean wasInRoom;
-    private volatile boolean roomReadyReceived;
     private volatile boolean closedExplicitly;
-    private volatile long lastInboundActivityNanos;
-
-    // Controle de reconexão (protegido por lifecycleLock)
-    private NetPayload pendingInitialRequest;
-    private long reconnectStartedNanos;
-    private int reconnectAttempt;
-    private ScheduledFuture<?> pingTask;
     private ScheduledFuture<?> reconnectTask;
-
-    // Sequenciamento e replay (protegido por seqLock)
-    private long nextOutboundSeq = 1L;
-    private long lastReceivedSeq = 0L;
-    private long lastAckedOutboundSeq = 0L;
-    private final Deque<NetEnvelope> outboundBuffer = new ArrayDeque<>();
-
-    // Fila serializada de envio (protegida por sendLock)
-    private final Deque<PendingSend> sendQueue = new ArrayDeque<>();
-    private boolean sendInFlight = false;
-    private long sendEpoch = -1L;
-
-    private record PendingSend(String json, Runnable afterSent) {}
 
     public RelayWebSocketTransport(NetConfig config) {
         this(config, new ReconnectPolicy());
     }
 
     public RelayWebSocketTransport(NetConfig config, ReconnectPolicy reconnectPolicy) {
+        this(config, reconnectPolicy, null);
+    }
+
+    RelayWebSocketTransport(
+            NetConfig config,
+            ReconnectPolicy reconnectPolicy,
+            BiFunction<URI, WebSocket.Listener, CompletableFuture<WebSocket>> customSocketOpener
+    ) {
         this.config = Objects.requireNonNull(config, "config não pode ser nulo.");
         this.reconnectPolicy = Objects.requireNonNull(reconnectPolicy, "reconnectPolicy não pode ser nulo.");
-        this.codec = new MessageCodec();
-        this.httpExecutor = Executors.newCachedThreadPool(r -> {
-            Thread t = new Thread(r, "relay-http-client");
-            t.setDaemon(true);
-            return t;
-        });
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(config.connectTimeout())
-                .executor(httpExecutor)
-                .build();
-        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "relay-transport-io");
-            t.setDaemon(true);
-            return t;
-        });
+        if (customSocketOpener == null) {
+            this.httpExecutor = Executors.newCachedThreadPool(r -> daemonThread("relay-http-client", r));
+            this.httpClient = HttpClient.newBuilder()
+                    .connectTimeout(config.connectTimeout())
+                    .executor(httpExecutor)
+                    .build();
+            this.socketOpener = (uri, wsListener) -> httpClient.newWebSocketBuilder()
+                    .connectTimeout(config.connectTimeout())
+                    .buildAsync(uri, wsListener);
+        } else {
+            this.httpExecutor = null;
+            this.httpClient = null;
+            this.socketOpener = customSocketOpener;
+        }
+        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> daemonThread("relay-transport-io", r));
+        this.frameSender = new SerializedFrameSender(socketEpoch::get, (e, r) -> handleSocketLost(e, r, false));
+        this.heartbeat = new TransportHeartbeat(scheduler, config.pingInterval(), config.pongTimeout(), socketEpoch::get);
     }
 
-    @Override
-    public void setListener(TransportListener listener) {
-        this.listener = listener;
-    }
-
-    @Override
-    public ConnectionState getState() {
-        return state.get();
-    }
-
-    @Override
-    public String getRole() {
-        return role;
-    }
-
-    @Override
-    public String getRoomCode() {
-        return roomCode;
-    }
+    @Override public void setListener(TransportListener listener) { this.listener = listener; }
+    @Override public ConnectionState getState() { return state.get(); }
+    @Override public String getRole() { return session.getRole(); }
+    @Override public String getRoomCode() { return session.getRoomCode(); }
 
     @Override
     public void hostRoom() {
@@ -153,43 +118,26 @@ public final class RelayWebSocketTransport implements GameTransport {
         if (state.get() == ConnectionState.CLOSED) {
             throw new IllegalStateException("Transporte já foi encerrado.");
         }
-        final String currentRoom = this.roomCode;
-        final String currentToken = this.resumeToken;
-        if (currentRoom == null || currentToken == null) {
+        NetEnvelope envelope = session.buildGameEnvelope(payload);
+        if (envelope == null) {
             notifyError(ErrorCode.INVALID_STATE, "Sessão de sala ainda não está ativa.");
             return;
         }
 
-        final String json;
-        final boolean aborting = payload instanceof NetPayload.GameAborted;
-        synchronized (seqLock) {
-            long seq = nextOutboundSeq++;
-            NetEnvelope envelope = NetEnvelope.game(currentRoom, seq, lastReceivedSeq, currentToken, payload);
-            enqueueOutboundBuffer(envelope);
-            json = codec.encode(envelope);
-        }
-
-        if (aborting) {
-            synchronized (lifecycleLock) {
-                closedExplicitly = true;
-                wasInRoom = false;
-                resumeToken = null;
-                cancelTimersLocked();
-            }
-            WebSocket ws = activeSocket;
-            long epoch = socketEpoch.get();
+        String json = codec.encode(envelope);
+        WebSocket ws = activeSocket;
+        long epoch = socketEpoch.get();
+        if (payload instanceof NetPayload.GameAborted) {
+            endSessionLocally();
             if (ws != null && !ws.isOutputClosed()) {
-                enqueueRawSend(epoch, ws, json, () -> finishCloseSocket(epoch, ws));
-                scheduler.schedule(() -> finishCloseSocket(epoch, ws), DISCONNECT_FLUSH_MS, TimeUnit.MILLISECONDS);
+                frameSender.enqueue(epoch, ws, json, () -> finishCloseSocket(epoch, ws));
+                scheduleCloseFallback(epoch, ws);
             }
             transitionTo(ConnectionState.DISCONNECTED);
             return;
         }
-
-        WebSocket ws = activeSocket;
-        long epoch = socketEpoch.get();
         if (ws != null && !ws.isOutputClosed() && state.get() != ConnectionState.RECONNECTING) {
-            enqueueRawSend(epoch, ws, json, null);
+            frameSender.enqueue(epoch, ws, json, null);
         }
     }
 
@@ -198,46 +146,29 @@ public final class RelayWebSocketTransport implements GameTransport {
         final WebSocket ws;
         final long epoch;
         final String leaveJson;
-        final boolean wasConnectedOrActive;
+        final boolean wasActive;
 
         synchronized (lifecycleLock) {
-            if (state.get() == ConnectionState.CLOSED) {
-                return;
-            }
-            wasConnectedOrActive = state.get() != ConnectionState.DISCONNECTED;
+            if (state.get() == ConnectionState.CLOSED) return;
+            wasActive = state.get() != ConnectionState.DISCONNECTED;
             closedExplicitly = true;
             cancelTimersLocked();
-
             ws = activeSocket;
             epoch = socketEpoch.get();
 
-            if (wasInRoom && roomCode != null && resumeToken != null && ws != null && !ws.isOutputClosed()) {
-                long ack;
-                synchronized (seqLock) {
-                    ack = lastReceivedSeq;
-                }
-                NetEnvelope leaveEnv = NetEnvelope.control(
-                        roomCode,
-                        ack,
-                        resumeToken,
-                        new NetPayload.LeaveRoom(reason == null ? "Saída do jogador" : reason)
-                );
-                leaveJson = codec.encode(leaveEnv);
-            } else {
-                leaveJson = null;
-            }
-
-            clearSessionStateLocked();
+            NetEnvelope leaveEnv = (ws != null && !ws.isOutputClosed()) ? session.buildLeaveEnvelope(reason) : null;
+            leaveJson = leaveEnv == null ? null : codec.encode(leaveEnv);
+            session.reset();
         }
 
         if (leaveJson != null) {
-            enqueueRawSend(epoch, ws, leaveJson, () -> finishCloseSocket(epoch, ws));
-            scheduler.schedule(() -> finishCloseSocket(epoch, ws), DISCONNECT_FLUSH_MS, TimeUnit.MILLISECONDS);
+            frameSender.enqueue(epoch, ws, leaveJson, () -> finishCloseSocket(epoch, ws));
+            scheduleCloseFallback(epoch, ws);
         } else if (ws != null) {
             finishCloseSocket(epoch, ws);
         }
 
-        if (wasConnectedOrActive) {
+        if (wasActive) {
             transitionTo(ConnectionState.DISCONNECTED);
             notifyDisconnected(reason == null ? "Desconectado." : reason);
         }
@@ -248,36 +179,32 @@ public final class RelayWebSocketTransport implements GameTransport {
         final WebSocket ws;
         final ConnectionState prev;
         synchronized (lifecycleLock) {
-            if (state.get() == ConnectionState.CLOSED) {
-                return;
-            }
+            if (state.get() == ConnectionState.CLOSED) return;
             closedExplicitly = true;
             socketEpoch.incrementAndGet();
             cancelTimersLocked();
             ws = activeSocket;
             activeSocket = null;
-            clearSessionStateLocked();
+            session.reset();
             prev = state.getAndSet(ConnectionState.CLOSED);
         }
 
         if (prev != ConnectionState.CLOSED) {
             TransportListener l = listener;
-            if (l != null) {
-                l.onStateChanged(ConnectionState.CLOSED);
-            }
+            if (l != null) l.onStateChanged(ConnectionState.CLOSED);
         }
 
-        resetSendQueue(-1L);
+        frameSender.reset(-1L);
         if (ws != null) {
-            try {
-                ws.abort();
-            } catch (RuntimeException ignored) {
-                // Socket já encerrado
-            }
+            try { ws.abort(); } catch (RuntimeException ignored) {}
         }
         scheduler.shutdownNow();
-        httpClient.shutdownNow();
-        httpExecutor.shutdownNow();
+        if (httpClient != null) httpClient.shutdownNow();
+        if (httpExecutor != null) httpExecutor.shutdownNow();
+    }
+
+    List<NetEnvelope> pendingOutboundSnapshot() {
+        return session.pendingOutboundSnapshot();
     }
 
     private void startSession(NetPayload initialRequest, String targetRoomCode) {
@@ -288,36 +215,27 @@ public final class RelayWebSocketTransport implements GameTransport {
             }
             closedExplicitly = false;
             cancelTimersLocked();
-            clearSessionStateLocked();
-            this.roomCode = targetRoomCode;
-            this.pendingInitialRequest = initialRequest;
+            session.beginSession(initialRequest, targetRoomCode);
             epoch = socketEpoch.incrementAndGet();
-            transitionTo(ConnectionState.CONNECTING);
         }
-        resetSendQueue(epoch);
+        transitionTo(ConnectionState.CONNECTING);
+        frameSender.reset(epoch);
         openWebSocket(epoch, false);
     }
 
     private void openWebSocket(long epoch, boolean isResuming) {
         CompletableFuture<WebSocket> future;
         try {
-            future = httpClient.newWebSocketBuilder()
-                    .connectTimeout(config.connectTimeout())
-                    .buildAsync(config.relayUri(), new SocketListener(epoch, isResuming));
+            future = socketOpener.apply(config.relayUri(), new SocketListener(epoch, isResuming));
         } catch (RuntimeException e) {
-            handleSocketLost(epoch, "Falha ao abrir conexão WebSocket: " + e.getMessage());
+            handleSocketLost(epoch, "Falha ao abrir conexão WebSocket: " + e.getMessage(), false);
             return;
         }
-
         future.whenComplete((ws, error) -> {
             if (error != null) {
-                handleSocketLost(epoch, "Falha ao conectar ao relay: " + error.getMessage());
-            } else if (epoch != socketEpoch.get()) {
-                try {
-                    ws.abort();
-                } catch (RuntimeException ignored) {
-                    // Ignora socket descartado
-                }
+                handleSocketLost(epoch, "Falha ao conectar ao relay: " + error.getMessage(), false);
+            } else if (ws != null && epoch != socketEpoch.get()) {
+                try { ws.abort(); } catch (RuntimeException ignored) {}
             }
         });
     }
@@ -330,142 +248,68 @@ public final class RelayWebSocketTransport implements GameTransport {
                 return;
             }
             this.activeSocket = ws;
-            this.lastInboundActivityNanos = System.nanoTime();
-            startPingLoopLocked(epoch);
-
-            if (isResuming && wasInRoom && roomCode != null && resumeToken != null) {
-                long lastRecv;
-                synchronized (seqLock) {
-                    lastRecv = lastReceivedSeq;
-                }
-                firstEnvelope = NetEnvelope.control(
-                        roomCode,
-                        lastRecv,
-                        resumeToken,
-                        new NetPayload.ResumeRoom(roomCode, resumeToken, lastRecv)
-                );
-            } else if (pendingInitialRequest != null) {
-                firstEnvelope = NetEnvelope.control(roomCode, 0L, null, pendingInitialRequest);
-                pendingInitialRequest = null;
-            } else {
-                firstEnvelope = null;
-            }
+            heartbeat.start(epoch, this::sendHeartbeatPing, this::onPongTimeout);
+            firstEnvelope = session.buildOpenEnvelope(isResuming);
         }
-
-        resetSendQueue(epoch);
+        frameSender.reset(epoch);
         if (firstEnvelope != null) {
-            enqueueRawSend(epoch, ws, codec.encode(firstEnvelope), null);
+            frameSender.enqueue(epoch, ws, codec.encode(firstEnvelope), null);
         }
         ws.request(1);
     }
 
+    private void sendHeartbeatPing(long epoch) {
+        if (closedExplicitly) return;
+        WebSocket ws = activeSocket;
+        if (ws == null || ws.isOutputClosed()) return;
+        frameSender.enqueue(epoch, ws, codec.encode(session.buildPingEnvelope(System.currentTimeMillis())), null);
+    }
+
+    private void onPongTimeout(long epoch) {
+        if (closedExplicitly) return;
+        LOG.warning("Timeout de PONG atingido; iniciando reconexão.");
+        handleSocketLost(epoch, "Timeout de resposta do servidor (PONG).", true);
+    }
+
     private void handleDecodedEnvelope(long epoch, WebSocket ws, NetEnvelope envelope) {
-        if (epoch != socketEpoch.get()) {
-            return;
-        }
-        this.lastInboundActivityNanos = System.nanoTime();
+        if (epoch != socketEpoch.get()) return;
+        heartbeat.touch();
+        session.ackOutbound(envelope.lastAckSeq());
 
-        // Atualiza ACK de saída em qualquer envelope recebido
-        if (envelope.lastAckSeq() > 0) {
-            synchronized (seqLock) {
-                ackOutboundLocked(envelope.lastAckSeq());
-            }
-        }
-
-        NetPayload payload = envelope.payload();
-        switch (payload) {
-            case NetPayload.Pong ignored -> {
-                // Heartbeat recebido; lastInboundActivityNanos já foi atualizado
-            }
-            case NetPayload.Ping ping -> {
-                long ack;
-                synchronized (seqLock) {
-                    ack = lastReceivedSeq;
-                }
-                NetEnvelope pong = NetEnvelope.control(roomCode, ack, null, new NetPayload.Pong(ping.timestampMs()));
-                enqueueRawSend(epoch, ws, codec.encode(pong), null);
-            }
+        TransportListener l = listener;
+        switch (envelope.payload()) {
+            case NetPayload.Pong ignored -> {}
+            case NetPayload.Ping ping ->
+                    frameSender.enqueue(epoch, ws, codec.encode(session.buildPongEnvelope(ping.timestampMs())), null);
             case NetPayload.RoomCreated created -> {
-                synchronized (lifecycleLock) {
-                    if (epoch != socketEpoch.get()) {
-                        return;
-                    }
-                    this.roomCode = created.roomCode();
-                    this.resumeToken = created.resumeToken();
-                    this.role = "HOST";
-                    this.wasInRoom = true;
-                    this.roomReadyReceived = false;
-                }
+                if (epoch != socketEpoch.get()) return;
+                session.onRoomCreated(created);
                 transitionTo(ConnectionState.WAITING_PEER);
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onRoomCreated(created.roomCode(), created.contentVersion(), created.ttlSeconds());
-                }
+                if (l != null) l.onRoomCreated(created.roomCode(), created.contentVersion(), created.ttlSeconds());
             }
             case NetPayload.PeerJoined joined -> {
-                synchronized (lifecycleLock) {
-                    if (epoch != socketEpoch.get()) {
-                        return;
-                    }
-                    this.roomCode = joined.roomCode();
-                    this.resumeToken = joined.resumeToken();
-                    this.role = joined.role();
-                    this.wasInRoom = true;
-                }
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerJoined(joined.role(), joined.roomCode());
-                }
+                if (epoch != socketEpoch.get()) return;
+                session.onPeerJoined(joined);
+                if (l != null) l.onPeerJoined(joined.role(), joined.roomCode());
             }
             case NetPayload.RoomReady ready -> {
-                synchronized (lifecycleLock) {
-                    if (epoch != socketEpoch.get()) {
-                        return;
-                    }
-                    this.roomReadyReceived = true;
-                }
+                if (epoch != socketEpoch.get()) return;
+                session.onRoomReady();
                 transitionTo(ConnectionState.CONNECTED);
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onRoomReady(ready.startingRole(), ready.roomCode());
-                }
+                if (l != null) l.onRoomReady(ready.startingRole(), ready.roomCode());
             }
             case NetPayload.SessionResumed resumed -> handleSessionResumed(epoch, ws, resumed);
-            case NetPayload.PeerReconnecting peerRec -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerReconnecting(peerRec.role(), peerRec.graceSeconds());
-                }
-            }
-            case NetPayload.PeerReconnected peerOk -> {
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerReconnected(peerOk.role());
-                }
-            }
-            case NetPayload.PeerDisconnected peerDisc -> {
-                synchronized (lifecycleLock) {
-                    closedExplicitly = true;
-                    wasInRoom = false;
-                    resumeToken = null;
-                    cancelTimersLocked();
-                }
+            case NetPayload.PeerReconnecting p -> { if (l != null) l.onPeerReconnecting(p.role(), p.graceSeconds()); }
+            case NetPayload.PeerReconnected p -> { if (l != null) l.onPeerReconnected(p.role()); }
+            case NetPayload.PeerDisconnected p -> {
+                endSessionLocally();
                 transitionTo(ConnectionState.DISCONNECTED);
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onPeerDisconnected(peerDisc.role(), peerDisc.reason());
-                }
+                if (l != null) l.onPeerDisconnected(p.role(), p.reason());
             }
             case NetPayload.StateResyncRequired resync -> {
-                synchronized (lifecycleLock) {
-                    reconnectStartedNanos = 0L;
-                    reconnectAttempt = 0;
-                }
-                transitionTo(roomReadyReceived ? ConnectionState.CONNECTED : ConnectionState.WAITING_PEER);
-                TransportListener l = listener;
-                if (l != null) {
-                    l.onResyncRequired(resync.reason());
-                }
+                session.resetRetry();
+                transitionTo(session.isRoomReady() ? ConnectionState.CONNECTED : ConnectionState.WAITING_PEER);
+                if (l != null) l.onResyncRequired(resync.reason());
             }
             case NetPayload.ErrorPayload err -> handleErrorPayload(epoch, err);
             default -> handleInboundGameEvent(envelope);
@@ -473,75 +317,38 @@ public final class RelayWebSocketTransport implements GameTransport {
     }
 
     private void handleSessionResumed(long epoch, WebSocket ws, NetPayload.SessionResumed resumed) {
-        final List<NetEnvelope> toResend;
-        final List<NetEnvelope> toDeliver = new ArrayList<>();
-        synchronized (lifecycleLock) {
-            if (epoch != socketEpoch.get()) {
-                return;
+        if (epoch != socketEpoch.get()) return;
+        session.resetRetry();
+        TransportSessionState.ResumedBatch batch = session.applySessionResumed(resumed);
+
+        if (batch.replayContainsAbort()) {
+            endSessionLocally();
+            transitionTo(ConnectionState.DISCONNECTED);
+        } else {
+            for (NetEnvelope pending : batch.toResend()) {
+                frameSender.enqueue(epoch, ws, codec.encode(pending), null);
             }
-            this.role = resumed.role();
-            this.reconnectStartedNanos = 0L;
-            this.reconnectAttempt = 0;
+            transitionTo(batch.roomReady() ? ConnectionState.CONNECTED : ConnectionState.WAITING_PEER);
         }
 
-        synchronized (seqLock) {
-            ackOutboundLocked(resumed.lastServerAckSeq());
-            toResend = new ArrayList<>(outboundBuffer);
-            for (NetEnvelope replay : resumed.replayedEvents()) {
-                if (replay.seq() > lastReceivedSeq) {
-                    lastReceivedSeq = replay.seq();
-                    toDeliver.add(replay);
-                }
-            }
-        }
-
-        // Reenvia eventos outbound pendentes ANTES de notificar a UI para preservar ordem FIFO de seq
-        for (NetEnvelope pending : toResend) {
-            NetEnvelope refreshed = refreshEnvelopeForResend(pending);
-            enqueueRawSend(epoch, ws, codec.encode(refreshed), null);
-        }
-
-        transitionTo(roomReadyReceived ? ConnectionState.CONNECTED : ConnectionState.WAITING_PEER);
         TransportListener l = listener;
         if (l != null) {
             l.onReconnected(resumed.role());
-            for (NetEnvelope replay : toDeliver) {
-                if (replay.payload() instanceof NetPayload.GameAborted) {
-                    synchronized (lifecycleLock) {
-                        closedExplicitly = true;
-                        wasInRoom = false;
-                        resumeToken = null;
-                        cancelTimersLocked();
-                    }
-                }
+            for (NetEnvelope replay : batch.toDeliver()) {
                 l.onGameMessage(replay);
             }
         }
     }
 
-    private NetEnvelope refreshEnvelopeForResend(NetEnvelope pending) {
-        long ack;
-        synchronized (seqLock) {
-            ack = lastReceivedSeq;
-        }
-        return NetEnvelope.game(pending.roomCode(), pending.seq(), ack, resumeToken, pending.payload());
-    }
-
     private void handleErrorPayload(long epoch, NetPayload.ErrorPayload err) {
-        if (epoch != socketEpoch.get()) {
-            return;
-        }
-        TransportListener l = listener;
-        if (l != null) {
-            l.onError(err.code(), err.message());
-        }
-        // Erros terminais de retomada encerram o loop de reconexão imediatamente
+        if (epoch != socketEpoch.get()) return;
+        notifyError(err.code(), err.message());
         if (state.get() == ConnectionState.RECONNECTING
                 && (err.code() == ErrorCode.ROOM_NOT_FOUND || err.code() == ErrorCode.INVALID_TOKEN)) {
             synchronized (lifecycleLock) {
                 closedExplicitly = true;
                 cancelTimersLocked();
-                clearSessionStateLocked();
+                session.reset();
             }
             transitionTo(ConnectionState.DISCONNECTED);
             notifyDisconnected(err.message());
@@ -549,81 +356,44 @@ public final class RelayWebSocketTransport implements GameTransport {
     }
 
     private void handleInboundGameEvent(NetEnvelope envelope) {
-        synchronized (seqLock) {
-            if (envelope.seq() > 0) {
-                if (envelope.seq() <= lastReceivedSeq) {
-                    return; // Duplicata idempotente
-                }
-                lastReceivedSeq = envelope.seq();
-            }
+        if (!session.acceptInboundGame(envelope.seq())) {
+            return;
         }
-
         if (envelope.payload() instanceof NetPayload.GameAborted) {
-            synchronized (lifecycleLock) {
-                closedExplicitly = true;
-                wasInRoom = false;
-                resumeToken = null;
-                cancelTimersLocked();
-            }
+            endSessionLocally();
             transitionTo(ConnectionState.DISCONNECTED);
         }
-
         TransportListener l = listener;
-        if (l != null) {
-            l.onGameMessage(envelope);
-        }
+        if (l != null) l.onGameMessage(envelope);
     }
 
-    private void handleSocketLost(long epoch, String reason) {
-        final Duration retryDelay;
-        final int attemptNumber;
-        final boolean terminalDisconnect;
+    private void handleSocketLost(long epoch, String reason, boolean abortSocket) {
+        final WebSocket lostSocket;
+        final TransportSessionState.RetryDecision retry;
         final String disconnectMessage;
 
         synchronized (lifecycleLock) {
-            if (epoch != socketEpoch.get()) {
-                return;
-            }
+            if (epoch != socketEpoch.get()) return;
             socketEpoch.incrementAndGet();
+            lostSocket = activeSocket;
             activeSocket = null;
-            cancelPingTaskLocked();
+            heartbeat.stop();
 
             if (closedExplicitly || state.get() == ConnectionState.CLOSED || state.get() == ConnectionState.DISCONNECTED) {
-                resetSendQueue(-1L);
+                frameSender.reset(-1L);
                 return;
             }
-
-            if (!wasInRoom || resumeToken == null) {
-                clearSessionStateLocked();
-                retryDelay = null;
-                attemptNumber = 0;
-                terminalDisconnect = true;
-                disconnectMessage = reason == null ? "Conexão encerrada." : reason;
-            } else {
-                long now = System.nanoTime();
-                if (reconnectStartedNanos == 0L) {
-                    reconnectStartedNanos = now;
-                    reconnectAttempt = 0;
-                }
-                Duration elapsed = Duration.ofNanos(now - reconnectStartedNanos);
-                if (!reconnectPolicy.shouldRetry(elapsed) || elapsed.compareTo(config.reconnectGraceWindow()) >= 0) {
-                    clearSessionStateLocked();
-                    retryDelay = null;
-                    attemptNumber = 0;
-                    terminalDisconnect = true;
-                    disconnectMessage = "Tempo limite de reconexão excedido.";
-                } else {
-                    retryDelay = reconnectPolicy.nextDelay(reconnectAttempt++);
-                    attemptNumber = reconnectAttempt;
-                    terminalDisconnect = false;
-                    disconnectMessage = null;
-                }
-            }
+            boolean couldResume = session.canResume();
+            retry = session.nextRetry(reconnectPolicy, config.reconnectGraceWindow());
+            disconnectMessage = retry != null ? null
+                    : (couldResume ? "Tempo limite de reconexão excedido." : (reason == null ? "Conexão encerrada." : reason));
         }
 
-        resetSendQueue(-1L);
-
-        if (terminalDisconnect) {
+        frameSender.reset(-1L);
+        if (abortSocket && lostSocket != null) {
+            try { lostSocket.abort(); } catch (RuntimeException ignored) {}
+        }
+        if (retry == null) {
             transitionTo(ConnectionState.DISCONNECTED);
             notifyDisconnected(disconnectMessage);
             return;
@@ -631,202 +401,52 @@ public final class RelayWebSocketTransport implements GameTransport {
 
         transitionTo(ConnectionState.RECONNECTING);
         TransportListener l = listener;
-        if (l != null) {
-            l.onReconnecting(attemptNumber, retryDelay);
-        }
+        if (l != null) l.onReconnecting(retry.attempt(), retry.delay());
+
         synchronized (lifecycleLock) {
-            if (closedExplicitly || state.get() == ConnectionState.CLOSED) {
-                return;
-            }
-            if (reconnectTask != null) {
-                reconnectTask.cancel(false);
-            }
-            reconnectTask = scheduler.schedule(this::attemptReconnect, retryDelay.toMillis(), TimeUnit.MILLISECONDS);
+            if (closedExplicitly || state.get() == ConnectionState.CLOSED) return;
+            if (reconnectTask != null) reconnectTask.cancel(false);
+            reconnectTask = scheduler.schedule(this::attemptReconnect, retry.delay().toMillis(), TimeUnit.MILLISECONDS);
         }
     }
 
     private void attemptReconnect() {
         final long epoch;
         synchronized (lifecycleLock) {
-            if (closedExplicitly || state.get() == ConnectionState.CLOSED || !wasInRoom || resumeToken == null) {
-                return;
-            }
+            if (closedExplicitly || state.get() == ConnectionState.CLOSED || !session.canResume()) return;
             epoch = socketEpoch.incrementAndGet();
         }
-        resetSendQueue(epoch);
+        frameSender.reset(epoch);
         openWebSocket(epoch, true);
     }
 
-    private void startPingLoopLocked(long epoch) {
-        cancelPingTaskLocked();
-        long intervalMs = Math.max(100L, config.pingInterval().toMillis());
-        long pongTimeoutNanos = config.pongTimeout().toNanos();
-        pingTask = scheduler.scheduleAtFixedRate(() -> {
-            if (epoch != socketEpoch.get() || closedExplicitly) {
-                return;
-            }
-            long idleNanos = System.nanoTime() - lastInboundActivityNanos;
-            if (idleNanos >= pongTimeoutNanos) {
-                LOG.warning("Timeout de PONG atingido; iniciando reconexão.");
-                WebSocket stale = activeSocket;
-                handleSocketLost(epoch, "Timeout de resposta do servidor (PONG).");
-                if (stale != null) {
-                    try {
-                        stale.abort();
-                    } catch (RuntimeException ignored) {
-                        // Ignora erro ao abortar socket zumbi
-                    }
-                }
-                return;
-            }
-            WebSocket ws = activeSocket;
-            if (ws == null || ws.isOutputClosed()) {
-                return;
-            }
-            long ack;
-            synchronized (seqLock) {
-                ack = lastReceivedSeq;
-            }
-            NetEnvelope ping = NetEnvelope.control(roomCode, ack, null, new NetPayload.Ping(System.currentTimeMillis()));
-            enqueueRawSend(epoch, ws, codec.encode(ping), null);
-        }, intervalMs, intervalMs, TimeUnit.MILLISECONDS);
-    }
-
-    private void enqueueRawSend(long epoch, WebSocket ws, String json, Runnable afterSent) {
-        PendingSend toStart = null;
-        synchronized (sendLock) {
-            if (epoch != socketEpoch.get() || sendEpoch != epoch) {
-                return;
-            }
-            sendQueue.addLast(new PendingSend(json, afterSent));
-            if (!sendInFlight) {
-                sendInFlight = true;
-                toStart = sendQueue.pollFirst();
-            }
-        }
-        if (toStart != null) {
-            dispatchSend(epoch, ws, toStart);
-        }
-    }
-
-    private void dispatchSend(long epoch, WebSocket ws, PendingSend item) {
-        CompletableFuture<WebSocket> future;
-        try {
-            future = ws.sendText(item.json(), true);
-        } catch (RuntimeException e) {
-            onSendComplete(epoch, ws, item, e);
-            return;
-        }
-        future.whenComplete((ignored, err) -> onSendComplete(epoch, ws, item, err));
-    }
-
-    private void onSendComplete(long epoch, WebSocket ws, PendingSend item, Throwable err) {
-        if (err != null) {
-            resetSendQueue(-1L);
-            if (item.afterSent() != null) {
-                item.afterSent().run();
-            } else {
-                handleSocketLost(epoch, "Erro ao enviar mensagem: " + err.getMessage());
-            }
-            return;
-        }
-
-        if (item.afterSent() != null) {
-            item.afterSent().run();
-        }
-
-        PendingSend next = null;
-        synchronized (sendLock) {
-            if (epoch != socketEpoch.get() || sendEpoch != epoch) {
-                sendQueue.clear();
-                sendInFlight = false;
-                return;
-            }
-            next = sendQueue.pollFirst();
-            if (next == null) {
-                sendInFlight = false;
-            }
-        }
-        if (next != null) {
-            dispatchSend(epoch, ws, next);
-        }
-    }
-
-    private void resetSendQueue(long newEpoch) {
-        synchronized (sendLock) {
-            sendQueue.clear();
-            sendInFlight = false;
-            sendEpoch = newEpoch;
-        }
-    }
-
     private void finishCloseSocket(long epoch, WebSocket ws) {
-        if (ws == null) {
-            return;
-        }
-        try {
-            if (!ws.isOutputClosed()) {
-                ws.sendClose(WebSocket.NORMAL_CLOSURE, "disconnect");
-            }
-        } catch (RuntimeException ignored) {
-            try {
-                ws.abort();
-            } catch (RuntimeException ignoredAgain) {
-                // Ignora
-            }
-        }
+        SerializedFrameSender.closeGracefully(ws);
         if (epoch == socketEpoch.get()) {
             socketEpoch.incrementAndGet();
             activeSocket = null;
         }
     }
 
-    private void enqueueOutboundBuffer(NetEnvelope envelope) {
-        while (outboundBuffer.size() >= RING_BUFFER_SIZE) {
-            outboundBuffer.pollFirst();
+    private void scheduleCloseFallback(long epoch, WebSocket ws) {
+        if (!scheduler.isShutdown()) {
+            scheduler.schedule(() -> finishCloseSocket(epoch, ws), DISCONNECT_FLUSH_MS, TimeUnit.MILLISECONDS);
         }
-        outboundBuffer.addLast(envelope);
     }
 
-    private void ackOutboundLocked(long ackSeq) {
-        if (ackSeq <= lastAckedOutboundSeq) {
-            return;
-        }
-        lastAckedOutboundSeq = ackSeq;
-        while (!outboundBuffer.isEmpty() && outboundBuffer.peekFirst().seq() <= ackSeq) {
-            outboundBuffer.pollFirst();
+    private void endSessionLocally() {
+        synchronized (lifecycleLock) {
+            closedExplicitly = true;
+            session.clearResumeCredentials();
+            cancelTimersLocked();
         }
     }
 
     private void cancelTimersLocked() {
-        cancelPingTaskLocked();
+        heartbeat.stop();
         if (reconnectTask != null) {
             reconnectTask.cancel(false);
             reconnectTask = null;
-        }
-    }
-
-    private void cancelPingTaskLocked() {
-        if (pingTask != null) {
-            pingTask.cancel(false);
-            pingTask = null;
-        }
-    }
-
-    private void clearSessionStateLocked() {
-        roomCode = null;
-        role = null;
-        resumeToken = null;
-        wasInRoom = false;
-        roomReadyReceived = false;
-        pendingInitialRequest = null;
-        reconnectStartedNanos = 0L;
-        reconnectAttempt = 0;
-        synchronized (seqLock) {
-            nextOutboundSeq = 1L;
-            lastReceivedSeq = 0L;
-            lastAckedOutboundSeq = 0L;
-            outboundBuffer.clear();
         }
     }
 
@@ -834,71 +454,49 @@ public final class RelayWebSocketTransport implements GameTransport {
         ConnectionState prev = state.getAndSet(next);
         if (prev != next) {
             TransportListener l = listener;
-            if (l != null) {
-                l.onStateChanged(next);
-            }
+            if (l != null) l.onStateChanged(next);
         }
     }
 
     private void notifyDisconnected(String reason) {
         TransportListener l = listener;
-        if (l != null) {
-            l.onDisconnected(reason);
-        }
+        if (l != null) l.onDisconnected(reason);
     }
 
     private void notifyError(ErrorCode code, String message) {
         TransportListener l = listener;
-        if (l != null) {
-            l.onError(code, message);
-        }
+        if (l != null) l.onError(code, message);
+    }
+
+    private static Thread daemonThread(String name, Runnable task) {
+        Thread t = new Thread(task, name);
+        t.setDaemon(true);
+        return t;
     }
 
     private final class SocketListener implements WebSocket.Listener {
         private final long epoch;
         private final boolean isResuming;
-        private final StringBuilder partial = new StringBuilder();
-        private int partialUtf8Bytes = 0;
-        private boolean droppingOversized = false;
+        private final FragmentedFrameAccumulator accumulator = new FragmentedFrameAccumulator(config.maxFrameBytes());
 
         SocketListener(long epoch, boolean isResuming) {
             this.epoch = epoch;
             this.isResuming = isResuming;
         }
 
-        @Override
-        public void onOpen(WebSocket webSocket) {
-            onSocketOpen(epoch, webSocket, isResuming);
-        }
+        @Override public void onOpen(WebSocket webSocket) { onSocketOpen(epoch, webSocket, isResuming); }
 
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            if (epoch != socketEpoch.get()) {
-                return null;
-            }
-            if (!droppingOversized) {
-                String chunk = data.toString();
-                partialUtf8Bytes += chunk.getBytes(StandardCharsets.UTF_8).length;
-                if (partialUtf8Bytes > config.maxFrameBytes()) {
-                    partial.setLength(0);
-                    partialUtf8Bytes = 0;
-                    droppingOversized = true;
-                } else {
-                    partial.append(chunk);
-                }
-            }
-            if (last) {
-                if (droppingOversized) {
-                    droppingOversized = false;
+            if (epoch != socketEpoch.get()) return null;
+            FragmentedFrameAccumulator.Result res = accumulator.append(data, last);
+            if (res.complete()) {
+                if (res.oversized()) {
                     notifyError(ErrorCode.PAYLOAD_TOO_LARGE,
                             "Mensagem recebida excede o limite de " + config.maxFrameBytes() + " bytes.");
                 } else {
-                    String json = partial.toString();
-                    partial.setLength(0);
-                    partialUtf8Bytes = 0;
                     try {
-                        NetEnvelope envelope = codec.decode(json);
-                        handleDecodedEnvelope(epoch, webSocket, envelope);
+                        handleDecodedEnvelope(epoch, webSocket, codec.decode(res.frame()));
                     } catch (ProtocolException e) {
                         notifyError(e.getCode(), e.getMessage());
                     } catch (RuntimeException e) {
@@ -913,13 +511,13 @@ public final class RelayWebSocketTransport implements GameTransport {
 
         @Override
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-            handleSocketLost(epoch, (reason == null || reason.isBlank()) ? "Conexão fechada (" + statusCode + ")." : reason);
+            handleSocketLost(epoch, (reason == null || reason.isBlank()) ? "Conexão fechada (" + statusCode + ")." : reason, false);
             return null;
         }
 
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
-            handleSocketLost(epoch, error == null ? "Erro de comunicação WebSocket." : error.getMessage());
+            handleSocketLost(epoch, error == null ? "Erro de comunicação WebSocket." : error.getMessage(), false);
         }
     }
 }

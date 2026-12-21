@@ -1,11 +1,15 @@
 package br.edu.ifsp.pep.network;
 
+import br.edu.ifsp.pep.protocol.ProtocolConstants;
+
 import java.net.URI;
 import java.time.Duration;
 import java.util.Locale;
 
 /**
  * Configuração imutável do cliente WebSocket para conexão ao micro-servidor relay.
+ * <p>
+ * Nota: {@code healthTimeout} fica reservado para sondas futuras em {@code /healthz} (etapa de deploy).
  */
 public record NetConfig(
         URI relayUri,
@@ -27,7 +31,7 @@ public record NetConfig(
     public static final Duration DEFAULT_PING_INTERVAL = Duration.ofSeconds(15);
     public static final Duration DEFAULT_PONG_TIMEOUT = Duration.ofSeconds(40);
     public static final Duration DEFAULT_RECONNECT_GRACE_WINDOW = Duration.ofSeconds(45);
-    public static final int DEFAULT_MAX_FRAME_BYTES = 64 * 1024;
+    public static final int DEFAULT_MAX_FRAME_BYTES = ProtocolConstants.MAX_PAYLOAD_BYTES;
     public static final Duration DEFAULT_HEALTH_TIMEOUT = Duration.ofSeconds(5);
 
     public NetConfig {
@@ -61,13 +65,23 @@ public record NetConfig(
         }
     }
 
+    /**
+     * Resolve a configuração com precedência: propriedade JVM ({@code -D}) &gt; variável de ambiente &gt; padrão local.
+     */
     public static NetConfig fromEnvironment() {
-        String envUrl = System.getenv(ENV_RELAY_URL);
-        String propUrl = System.getProperty(PROP_RELAY_URL);
-        String resolvedUrl = firstNonBlank(envUrl, propUrl, DEFAULT_LOCAL_RELAY_URL);
+        return fromSources(
+                System.getProperty(PROP_RELAY_URL),
+                System.getenv(ENV_RELAY_URL),
+                System.getProperty(PROP_ALLOW_INSECURE_WS),
+                System.getenv(ENV_ALLOW_INSECURE_WS)
+        );
+    }
 
-        boolean allowInsecure = Boolean.parseBoolean(System.getProperty(PROP_ALLOW_INSECURE_WS))
-                || Boolean.parseBoolean(System.getenv(ENV_ALLOW_INSECURE_WS));
+    static NetConfig fromSources(String propUrl, String envUrl, String propAllow, String envAllow) {
+        String resolvedUrl = firstNonBlank(propUrl, envUrl, DEFAULT_LOCAL_RELAY_URL);
+        boolean allowInsecure = (propAllow != null && !propAllow.isBlank())
+                ? Boolean.parseBoolean(propAllow.trim())
+                : Boolean.parseBoolean(envAllow == null ? "false" : envAllow.trim());
         return from(resolvedUrl, allowInsecure);
     }
 
@@ -97,7 +111,8 @@ public record NetConfig(
         if (normalized.equals("localhost")
                 || normalized.equals("::1")
                 || normalized.equals("[::1]")
-                || normalized.equals("0:0:0:0:0:0:0:1")) {
+                || normalized.equals("0:0:0:0:0:0:0:1")
+                || normalized.equals("[0:0:0:0:0:0:0:1]")) {
             return true;
         }
         String[] parts = normalized.split("\\.");
