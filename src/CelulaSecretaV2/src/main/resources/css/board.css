@@ -1,0 +1,227 @@
+/* ============ CARTAS DO GRID (FASE 1) ============ */
+.card-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-border-color: #a0d4c8;
+    -fx-border-style: solid;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 8, 0, 0, 3);
+    -fx-cursor: hand;
+}
+
+.card-button:hover {
+    -fx-border-color: #e0fff7;
+    -fx-border-width: 3px;
+    -fx-effect: dropshadow(gaussian, rgba(160, 212, 200, 0.8), 14, 0.35, 0, 0);
+}
+
+.card-button.guess-mode-card {
+    -fx-border-color: #a6d6d2;
+    -fx-border-width: 2.5px;
+    -fx-opacity: 1.0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 6, 0, 0, 2);
+}
+
+.card-button.guess-mode-card:hover {
+    -fx-border-color: #e2fffb;
+    -fx-border-width: 3px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 8, 0, 0, 3);
+}
+
+.card-button.guess-mode-dimmed {
+    -fx-opacity: 0.42;
+    -fx-border-color: #4b5f5b;
+    -fx-border-width: 1.5px;
+    -fx-effect: none;
+}
+
+.card-button.selecionada {
+    -fx-opacity: 1.0;
+    -fx-border-color: #e8c574;
+    -fx-border-width: 3.5px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 10, 0, 0, 3);
+}
+
+/* ============ CABEÇALHO E SCROLL DO TABULEIRO ============ */
+.panel-title {
+    -fx-text-fill: #e0e5e4;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.board-hint {
+    -fx-text-fill: #c6e0da;
+    -fx-font-size: 13px;
+    -fx-font-style: italic;
+}
+
+.board-scroll {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.board-scroll .viewport {
+    -fx-background-color: transparent;
+}
+
+.sua-carta-container {
+    -fx-padding: 6;
+}
+
+/* ============ BOTÕES DE AÇÃO DA FASE 1 ============ */
+#btnSim, #btnNao, #btnPerguntar {
+    -fx-background-color: #31413d;
+    -fx-text-fill: #e0e5e4;
+    -fx-border-color: #a0d4c8;
+    -fx-border-width: 2px;
+    -fx-font-size: 18px;
+    -fx-background-radius: 50;
+    -fx-border-radius: 50;
+    -fx-pref-height: 50px;
+    -fx-cursor: hand;
+    -fx-font-weight: bold;
+}
+
+#btnSim, #btnNao {
+    -fx-pref-width: 140px;
+}
+
+#btnPerguntar {
+    -fx-font-size: 17px;
+    -fx-pref-width: 245px;
+    -fx-pref-height: 54px;
+}
+
+#btnSim:hover, #btnNao:hover, #btnPerguntar:hover {
+    -fx-background-color: #a0d4c8;
+    -fx-border-color: #31413d;
+    -fx-text-fill: #31413d;
+}
+
+#btnPalpitar {
+    -fx-background-color: #a0d4c8;
+    -fx-border-color: #31413d;
+    -fx-text-fill: #31413d;
+    -fx-border-width: 2px;
+    -fx-font-size: 17px;
+    -fx-background-radius: 50;
+    -fx-border-radius: 50;
+    -fx-cursor: hand;
+    -fx-font-weight: bold;
+    -fx-pref-width: 245px;
+    -fx-pref-height: 54px;
+}
+
+#btnPalpitar:hover {
+    -fx-background-color: #31413d;
+    -fx-text-fill: #e0e5e4;
+    -fx-border-color: #a0d4c8;
+}
+
+#btnPalpitar.active {
+    -fx-background-color: #e8c574;
+    -fx-text-fill: #24302d;
+    -fx-border-color: #31413d;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 8, 0, 0, 2);
+}
+
+#btnPalpitar.active:hover {
+    -fx-background-color: #d9b562;
+    -fx-text-fill: #1b2422;
+}
+
+/* ============ ZOOM ============ */
+.zoom-pane {
+    -fx-border-color: #a0d4c8;
+    -fx-border-width: 3px;
+    -fx-border-radius: 10px;
+    -fx-background-color: #394a46;
+    -fx-background-radius: 10px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.7), 20, 0, 0, 0);
+}
+
+/* ============ CHAT ============ */
+.chat-scroll {
+    -fx-background-color: transparent;
+}
+
+.chat-box {
+    -fx-background-color: transparent;
+    -fx-padding: 10 16;
+}
+
+.chat-msg-player {
+    -fx-background-color: #4b5f5b;
+    -fx-text-fill: #e0e5e4;
+    -fx-padding: 10px;
+    -fx-background-radius: 15;
+    -fx-font-size: 13px;
+}
+
+.chat-msg-received {
+    -fx-background-color: #40514d;
+    -fx-text-fill: #e0e5e4;
+    -fx-padding: 10px;
+    -fx-background-radius: 15;
+    -fx-font-size: 13px;
+}
+
+.chat-msg-system {
+    -fx-background-color: transparent;
+    -fx-text-fill: #99a6a3;
+    -fx-font-style: italic;
+    -fx-padding: 6px;
+    -fx-font-size: 13px;
+}
+
+/* ============ LISTA DE PERGUNTAS E CHIPS DE FILTRO ============ */
+.list-view {
+    -fx-background-color: #293734;
+    -fx-border-color: #4b5f5b;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.perguntas-list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #e0e5e4;
+    -fx-font-size: 14px;
+    -fx-padding: 8px;
+}
+
+.perguntas-list-cell:filled:hover {
+    -fx-background-color: rgba(160, 212, 200, 0.18);
+}
+
+.perguntas-list-cell:filled:selected {
+    -fx-background-color: #a0d4c8;
+    -fx-text-fill: #31413d;
+    -fx-background-radius: 5px;
+}
+
+.filter-chip {
+    -fx-background-color: #293734;
+    -fx-text-fill: #d0dfdc;
+    -fx-border-color: #5d7872;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 16;
+    -fx-background-radius: 16;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 14 6 14;
+    -fx-cursor: hand;
+}
+
+.filter-chip:hover {
+    -fx-border-color: #a0d4c8;
+    -fx-text-fill: #ffffff;
+}
+
+.filter-chip.selected,
+.filter-chip.filter-chip-active {
+    -fx-background-color: #a0d4c8;
+    -fx-text-fill: #24302d;
+    -fx-border-color: #a0d4c8;
+}

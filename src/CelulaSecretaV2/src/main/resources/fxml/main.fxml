@@ -22,9 +22,9 @@
                 <Label text="Chat" styleClass="panel-title"/>
 
                 <ScrollPane fx:id="chatScroll" fitToWidth="true" VBox.vgrow="ALWAYS" vvalue="1.0"
-                            style="-fx-background-color: transparent;">
+                            styleClass="chat-scroll">
                     <VBox fx:id="chatBox" spacing="8" alignment="BOTTOM_LEFT"
-                          style="-fx-background-color: transparent; -fx-padding: 10 16;"/>
+                          styleClass="chat-box"/>
                 </ScrollPane>
 
                 <HBox spacing="10">
@@ -62,19 +62,17 @@
 
                 <VBox spacing="8" alignment="CENTER" VBox.vgrow="NEVER" styleClass="sua-carta-container">
                     <Label text="Sua Carta" styleClass="panel-title"/>
-                    <ImageView fx:id="suaCartaImage" id="suaCartaImage" fitHeight="260" preserveRatio="true"/>
+                    <ImageView fx:id="suaCartaImage" fitHeight="260" preserveRatio="true"/>
                     <VBox.margin>
                         <Insets bottom="12"/>
                     </VBox.margin>
                 </VBox>
 
-                <Button fx:id="btnPalpitar" id="btnPalpitar" text="Palpitar"/>
-                <Button fx:id="btnPerguntar" id="btnPerguntar" text="Fazer Pergunta"/>
-                <Button fx:id="btnGlossario" text="Glossário" styleClass="menu-button-secondary"
-                        style="-fx-padding: 8 24 8 24;"/>
+                <Button fx:id="btnPalpitar" text="Palpitar"/>
+                <Button fx:id="btnPerguntar" text="Fazer Pergunta"/>
+                <Button fx:id="btnGlossario" text="Glossário" styleClass="menu-button-secondary, btn-compact"/>
 
-                <Button fx:id="btnSairFase1" text="Sair da Partida" styleClass="menu-button-secondary"
-                        style="-fx-padding: 8 20 8 20;">
+                <Button fx:id="btnSairFase1" text="Sair da Partida" styleClass="menu-button-secondary, btn-compact-sm">
                     <VBox.margin>
                         <Insets top="10"/>
                     </VBox.margin>
@@ -93,23 +91,20 @@
     <VBox fx:id="loadingOverlay" alignment="CENTER" spacing="20" styleClass="modal-backdrop" visible="false">
         <children>
             <ProgressIndicator />
-            <Label fx:id="loadingLabel" style="-fx-text-fill: white; -fx-font-size: 18px;" text="Estabelecendo conexão..." wrapText="true" textAlignment="CENTER"/>
+            <Label fx:id="loadingLabel" styleClass="loading-status-label" text="Estabelecendo conexão..." wrapText="true" textAlignment="CENTER"/>
 
             <!-- Código de Sala para o Host copiar -->
             <HBox fx:id="codigoSalaContainer" alignment="CENTER" spacing="15" visible="false" managed="false">
-                <Label text="Código:" style="-fx-font-size: 16px; -fx-text-fill: #a0d4c8;"/>
-                <TextField fx:id="labelCodigoSala" editable="false"
-                           style="-fx-padding: 10; -fx-font-size: 18px; -fx-font-weight: bold; -fx-pref-width: 150; -fx-alignment: center;"/>
-                <Button fx:id="btnCopiarCodigo" text="Copiar Código" styleClass="round-button"
-                        style="-fx-padding: 8 24 8 24;"/>
+                <Label text="Código:" styleClass="room-code-caption"/>
+                <TextField fx:id="labelCodigoSala" editable="false" styleClass="room-code-display"/>
+                <Button fx:id="btnCopiarCodigo" text="Copiar Código" styleClass="round-button, btn-compact"/>
             </HBox>
 
-            <Button fx:id="btnCancelarConexao" text="Cancelar" styleClass="menu-button-secondary"
-                    style="-fx-padding: 12 36 12 36;"/>
+            <Button fx:id="btnCancelarConexao" text="Cancelar" styleClass="menu-button-secondary, menu-button-back"/>
         </children>
     </VBox>
 
-    <VBox fx:id="painelDesafio" alignment="TOP_CENTER" spacing="24" style="-fx-background-color: #394a46;"
+    <VBox fx:id="painelDesafio" alignment="TOP_CENTER" spacing="24" styleClass="challenge-panel"
           prefWidth="1000" prefHeight="680"
           visible="false" managed="false">
         <padding>
@@ -119,18 +114,18 @@
         <!-- Cabeçalho com Título, Contador e Botão Cancelar -->
         <HBox alignment="CENTER" spacing="20">
             <Region HBox.hgrow="ALWAYS"/>
-            <Label text="Desafio de Velocidade!" style="-fx-font-size: 32px; -fx-text-fill: #a0d4c8; -fx-font-weight: bold;"/>
+            <Label text="Desafio de Velocidade!" styleClass="challenge-title"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="labelContador" styleClass="challenge-counter" text="1/10"/>
-            <Button fx:id="btnCancelarDesafio" text="Sair" styleClass="menu-button-secondary"
-                    style="-fx-padding: 10 25 10 25;" visible="false" managed="false"/>
+            <Button fx:id="btnCancelarDesafio" text="Sair" styleClass="menu-button-secondary, btn-challenge-exit"
+                    visible="false" managed="false"/>
         </HBox>
 
-        <Label fx:id="labelTimer" text="Tempo: 00:00" style="-fx-font-size: 24px; -fx-text-fill: #e0e5e4;"/>
+        <Label fx:id="labelTimer" text="Tempo: 00:00" styleClass="challenge-timer"/>
 
         <VBox alignment="CENTER" styleClass="modal-card" minHeight="140">
             <Label fx:id="labelPerguntaDesafio" text="Aqui vai a pergunta sobre a função da organela..."
-                   style="-fx-font-size: 20px; -fx-text-fill: #e0e5e4;"
+                   styleClass="challenge-question-text"
                    wrapText="true" textAlignment="CENTER"/>
         </VBox>
 

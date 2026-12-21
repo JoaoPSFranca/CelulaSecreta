@@ -1,0 +1,166 @@
+/* ============ PAINEL DO DESAFIO (FASE 2) ============ */
+.challenge-panel {
+    -fx-background-color: #394a46;
+}
+
+.challenge-title {
+    -fx-font-size: 32px;
+    -fx-text-fill: #a0d4c8;
+    -fx-font-weight: bold;
+}
+
+.challenge-timer {
+    -fx-font-size: 24px;
+    -fx-text-fill: #e0e5e4;
+}
+
+.challenge-question-text {
+    -fx-font-size: 20px;
+    -fx-text-fill: #e0e5e4;
+}
+
+.btn-challenge-exit {
+    -fx-padding: 10 25 10 25;
+}
+
+.challenge-checkbox {
+    -fx-text-fill: #e0e5e4;
+    -fx-font-size: 15px;
+}
+
+.challenge-counter {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #a0d4c8;
+    -fx-padding: 10px 20px;
+    -fx-background-color: rgba(49, 65, 61, 0.9);
+    -fx-border-color: #a0d4c8;
+    -fx-border-width: 2px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+}
+
+/* ============ BOTÕES DE OPÇÃO DO DESAFIO ============ */
+.challenge-option-button {
+    -fx-background-color: #40514d;
+    -fx-text-fill: #e0e5e4;
+    -fx-border-color: #a0d4c8;
+    -fx-border-width: 2px;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-padding: 12px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 8, 0, 0, 2);
+    -fx-text-alignment: center;
+    -fx-wrap-text: true;
+    -fx-text-overrun: clip;
+    -fx-min-height: 80px;
+}
+
+.challenge-option-button:hover {
+    -fx-background-color: #a0d4c8;
+    -fx-text-fill: #31413d;
+    -fx-border-color: #31413d;
+    -fx-effect: dropshadow(gaussian, rgba(160, 212, 200, 0.6), 12, 0.8, 0, 0);
+}
+
+.challenge-option-button:pressed {
+    -fx-background-color: #7cb8ac;
+    -fx-border-color: #31413d;
+    -fx-effect: dropshadow(gaussian, rgba(160, 212, 200, 0.8), 15, 1.0, 0, 0);
+}
+
+.challenge-option-button:disabled {
+    -fx-background-color: #2a3430;
+    -fx-text-fill: #5a6a66;
+    -fx-border-color: #4a5a56;
+    -fx-opacity: 0.6;
+    -fx-cursor: default;
+}
+
+/* ============ PLACAR, BADGES E REVISÃO PÓS-FASE 2 ============ */
+.score-highlight {
+    -fx-font-size: 28px;
+    -fx-text-fill: #a0d4c8;
+    -fx-font-weight: bold;
+}
+
+.challenge-result-status {
+    -fx-font-size: 18px;
+    -fx-text-fill: #e0e5e4;
+    -fx-font-weight: bold;
+}
+
+.challenge-wait-box {
+    -fx-padding: 36;
+}
+
+.badge-acerto {
+    -fx-background-color: #2e7d5b;
+    -fx-text-fill: #e8fff4;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 10 4 10;
+    -fx-background-radius: 12;
+    -fx-border-color: #8be0b8;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+}
+
+.badge-erro {
+    -fx-background-color: #8e3535;
+    -fx-text-fill: #ffecec;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 10 4 10;
+    -fx-background-radius: 12;
+    -fx-border-color: #ff9a9a;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+}
+
+.review-card {
+    -fx-background-color: #263431;
+    -fx-border-color: #4b5f5b;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12;
+}
+
+.review-card.acerto {
+    -fx-border-color: #6bc49c;
+}
+
+.review-card.erro {
+    -fx-border-color: #e28080;
+}
+
+.review-question {
+    -fx-font-size: 15px;
+    -fx-text-fill: #e0e5e4;
+    -fx-font-weight: bold;
+}
+
+.review-answer-correct {
+    -fx-font-size: 13px;
+    -fx-text-fill: #a7ebd0;
+}
+
+.review-answer-wrong {
+    -fx-font-size: 13px;
+    -fx-text-fill: #ffb0b0;
+}
+
+.review-correct-key {
+    -fx-font-size: 13px;
+    -fx-text-fill: #a0d4c8;
+    -fx-font-weight: bold;
+}
+
+.review-explanation {
+    -fx-font-size: 13px;
+    -fx-text-fill: #d0dfdc;
+}
