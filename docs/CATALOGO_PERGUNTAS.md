@@ -4,8 +4,8 @@
 
 ## Resumo
 
-- **Total de perguntas:** 39
-- **Por categoria:** REINO_TIPO (5), ESTRUTURAS_GERAIS (8), ORGANELAS (8), ESPECIFICAS (18)
+- **Total de perguntas:** 40
+- **Por categoria:** REINO_TIPO (5), ESTRUTURAS_GERAIS (9), ORGANELAS (8), ESPECIFICAS (18)
 
 | ID | Categoria | Enunciado | `true` | `false` | Alerta | Cartas correspondentes |
 |---:|---|---|---:|---:|---|---|
@@ -14,7 +14,7 @@
 | 3 | `REINO_TIPO` | Pertence ao Reino Fungi? | 2 | 18 | OK | Candida albicans, Rhizopus sp |
 | 4 | `REINO_TIPO` | Pertence ao Reino Monera (Bactérias)? | 3 | 17 | OK | Escherichia coli, Streptococcus sp, Treponema pallidum |
 | 5 | `REINO_TIPO` | Pertence ao Reino Plantae? | 2 | 18 | OK | Célula Vegetal, Célula-Guarda |
-| 6 | `ESTRUTURAS_GERAIS` | Possui Núcleo definido representado na carta? (Núcleo e/ou Membrana Nuclear) | 15 | 5 | OK | Adipócito, Célula Animal, Célula Caliciforme, Célula de Leydig, Enterócito, Neurônio, Neutrófilo, Célula Vegetal, Célula-Guarda, Candida albicans, Rhizopus sp, Chlamydomonas sp, Paramecium sp, Plasmodium vivax, Trypanosoma cruzi |
+| 6 | `ESTRUTURAS_GERAIS` | Possui Núcleo representado na carta? (rótulo Núcleo, Macronúcleo ou Micronúcleo) | 10 | 10 | OK | Adipócito, Célula Animal, Célula Caliciforme, Célula de Leydig, Neutrófilo, Célula Vegetal, Célula-Guarda, Chlamydomonas sp, Paramecium sp, Plasmodium vivax |
 | 7 | `ORGANELAS` | Possui Mitocôndria representada na carta? | 14 | 6 | OK | Adipócito, Célula Animal, Célula B Pancreática, Célula de Leydig, Enterócito, Macrófago, Neurônio, Neutrófilo, Célula Vegetal, Candida albicans, Rhizopus sp, Chlamydomonas sp, Plasmodium vivax, Trypanosoma cruzi |
 | 8 | `ORGANELAS` | Possui Complexo Golgiense representado na carta? | 10 | 10 | OK | Adipócito, Célula Animal, Célula Caliciforme, Enterócito, Macrófago, Célula Vegetal, Candida albicans, Chlamydomonas sp, Plasmodium vivax, Trypanosoma cruzi |
 | 9 | `ESTRUTURAS_GERAIS` | Possui Membrana Plasmática representada na carta? | 4 | 16 | OK | Adipócito, Célula Animal, Paramecium sp, Streptococcus sp |
@@ -48,3 +48,4 @@
 | 37 | `ORGANELAS` | Possui Ribossomo representado na carta? | 9 | 11 | OK | Célula Animal, Macrófago, Neurônio, Célula Vegetal, Candida albicans, Trypanosoma cruzi, Escherichia coli, Streptococcus sp, Treponema pallidum |
 | 38 | `ESTRUTURAS_GERAIS` | Possui Citoplasma representado na carta? | 9 | 11 | OK | Adipócito, Enterócito, Neurônio, Rhizopus sp, Paramecium sp, Plasmodium vivax, Escherichia coli, Streptococcus sp, Treponema pallidum |
 | 39 | `ESTRUTURAS_GERAIS` | Possui DNA representado na carta? | 8 | 12 | OK | Enterócito, Neurônio, Candida albicans, Rhizopus sp, Trypanosoma cruzi, Escherichia coli, Streptococcus sp, Treponema pallidum |
+| 40 | `ESTRUTURAS_GERAIS` | Possui Membrana Nuclear representada na carta? | 6 | 14 | OK | Célula Animal, Enterócito, Neurônio, Candida albicans, Rhizopus sp, Trypanosoma cruzi |

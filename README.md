@@ -45,7 +45,7 @@ O jogo coloca o estudante como agente ativo da aprendizagem: a cada rodada, é p
 
 - **Modo Solo (IA local):** partida 100% offline contra uma IA determinística com algoritmo de divisão binária.
 - **Modo Multiplayer (WebSocket + Relay Java 21):** conexão apenas de saída (*outbound-only*) por código de sala de 6 caracteres (sem `0/O/1/I`), JSON tipado fechado (`jackson-databind`), reconexão automática em quedas transitórias e validação autoritativa da Fase 2 no servidor. *(Hospedagem pública `wss://` :443 prevista para `R6`; validação atual em ambiente local via `ws://127.0.0.1:8080/ws`.)*
-- **Fase 1 (Tabuleiro — 20 cartas × 39 perguntas):**
+- **Fase 1 (Tabuleiro — 20 cartas × 40 perguntas):**
   - Perguntas com **IDs fixos**, organizadas por **categoria** (`REINO_TIPO`, `ESTRUTURAS_GERAIS`, `ORGANELAS`, `ESPECIFICAS`), com busca textual e filtros na interface;
   - Enunciados explícitos com o critério ***"representado(a) na carta"***, incluindo `Ribossomo`, `Citoplasma` e `DNA`;
   - Ampliação (*zoom*) ao passar o mouse sobre a carta e virada animada para eliminação de opções.
@@ -176,7 +176,7 @@ CelulaSecreta/
 ├── docs/                           # Catálogos gerados, protocolo JSON e guia para TI escolar
 ├── PrivacyPolicy/                  # Política de Privacidade (HTML — atualização pós-relay prevista para R5/R6)
 ├── assets-design/                  # Arquivos-fonte de arte (PSD/SVG/JPG/ícones — ver assets-design/README.md)
-├── Perguntas.txt                   # Referência sincronizada das 39 perguntas (Fase 1)
+├── Perguntas.txt                   # Referência sincronizada das 40 perguntas (Fase 1)
 ├── Alteracoes_Bolsa.txt            # Pendências históricas (reconexão e portabilidade)
 └── LICENSE                         # Licença MIT
 ```

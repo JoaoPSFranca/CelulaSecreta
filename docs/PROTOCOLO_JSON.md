@@ -68,7 +68,7 @@ Total de mensagens raiz em `NetPayload`: **27** (`15` controle + `12` jogo). `Ch
 
 | `"kind"` | Record | Campos | Observações |
 |---|---|---|---|
-| `ASK_QUESTION` | `AskQuestion` | `perguntaId` (`>0`), `perguntaTexto` | Usa ID fixo de `PerguntaService` (`1..39`). |
+| `ASK_QUESTION` | `AskQuestion` | `perguntaId` (`>0`), `perguntaTexto` | Usa ID fixo de `PerguntaService` (`1..40`). |
 | `ANSWER_QUESTION` | `AnswerQuestion` | `perguntaId` (`>0`), `resposta` (`boolean`) | Resposta `"Sim"` / `"Não"`. |
 | `GUESS_CARD` | `GuessCard` | `guessedCartaId` (`>0`), `guesserSecretCartaId` (`>0`) | Palpite de carta da Fase 1; inclui a carta secreta de quem palpita para que o defensor veja a carta do atacante na derrota (evitando fallback no 4º campo de `GuessResult`). |
 | `GUESS_RESULT` | `GuessResult` | `acertou`, `guessedCartaId`, `defenderSecretCartaId`, `guesserSecretCartaId` | Encerra a Fase 1 (`PHASE1_FINISHED`). |
