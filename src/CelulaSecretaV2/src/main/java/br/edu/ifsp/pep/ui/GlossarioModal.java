@@ -174,10 +174,12 @@ public final class GlossarioModal {
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         AtomicReference<FilterChipBar<String>> chipBarRef = new AtomicReference<>();
+        AtomicReference<FilterChipBar<Integer>> nivelChipBarRef = new AtomicReference<>();
         Runnable refresh = () -> {
             listBox.getChildren().clear();
             String termo = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
             String selectedReino = chipBarRef.get().getSelected();
+            Integer selectedNivel = nivelChipBarRef.get().getSelected();
             reinoDescLabel.setText(selectedReino == null
                     ? "Todos os reinos representados no jogo."
                     : selectedReino + ": " + reinos.getOrDefault(selectedReino, ""));
@@ -185,6 +187,7 @@ public final class GlossarioModal {
             List<Carta> filtradas = cartas.stream()
                     .filter(c -> selectedReino == null
                             || (c.reino() != null && selectedReino.equals(c.reino().nome())))
+                    .filter(c -> selectedNivel == null || c.nivelDificuldade() == selectedNivel)
                     .filter(c -> termo.isEmpty()
                             || c.nome().toLowerCase(Locale.ROOT).contains(termo)
                             || (c.descricao() != null && c.descricao().toLowerCase(Locale.ROOT).contains(termo))
@@ -250,10 +253,24 @@ public final class GlossarioModal {
                 null,
                 reino -> refresh.run()
         ));
+        nivelChipBarRef.set(new FilterChipBar<>(
+                "Todos os níveis",
+                List.of(1, 2, 3),
+                GlossarioModal::formatarDificuldade,
+                null,
+                nivel -> refresh.run()
+        ));
         searchField.textProperty().addListener((obs, oldV, newV) -> refresh.run());
         refresh.run();
 
-        VBox container = new VBox(10, searchField, chipBarRef.get().getNode(), reinoDescLabel, scroll);
+        VBox container = new VBox(
+                10,
+                searchField,
+                chipBarRef.get().getNode(),
+                nivelChipBarRef.get().getNode(),
+                reinoDescLabel,
+                scroll
+        );
         container.getStyleClass().add("glossary-tab-content");
         return container;
     }
