@@ -2,7 +2,6 @@ package br.edu.ifsp.pep.controller;
 
 import br.edu.ifsp.pep.network.GameSetup;
 import br.edu.ifsp.pep.protocol.ProtocolConstants;
-import br.edu.ifsp.pep.ui.ClipboardUtils;
 import br.edu.ifsp.pep.ui.UIAlert;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -13,7 +12,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -29,7 +27,6 @@ public class MenuInicialController {
     @FXML private StackPane rootPane;
     @FXML private VBox menuPrincipal;
     @FXML private VBox menuMultiplayer;
-    @FXML private VBox menuCarregando;
     @FXML private Button btnJogarSozinho;
     @FXML private Button btnMultiplayer;
     @FXML private Button btnComoJogar;
@@ -37,14 +34,9 @@ public class MenuInicialController {
     @FXML private Button btnEntrarSala;
     @FXML private Button btnCriarSala;
     @FXML private Button btnVoltarMultiplayer;
-    @FXML private Button btnCancelarCarregamento;
     @FXML private Button btnSairAplicacao;
     @FXML private TextField ipInput;
-    @FXML private Label labelCarregando;
     @FXML private ImageView logoImage;
-    @FXML private TextField labelCodigoSala;
-    @FXML private Button btnCopiarCodigo;
-    @FXML private HBox codigoSalaContainer;
 
     private GameSetupListener setupListener;
     private Runnable glossarioAction;
@@ -104,12 +96,6 @@ public class MenuInicialController {
         btnEntrarSala.setOnAction(e -> joinGame());
         btnCriarSala.setOnAction(e -> hostGame());
         btnVoltarMultiplayer.setOnAction(e -> showMainMenu());
-
-        // Cancelar carregamento
-        btnCancelarCarregamento.setOnAction(e -> cancelConnection());
-
-        // Copiar código de sala
-        btnCopiarCodigo.setOnAction(e -> copyRoomCodeToClipboard());
     }
 
     private void showMainMenu() {
@@ -119,12 +105,6 @@ public class MenuInicialController {
         menuPrincipal.setManaged(true);
         menuMultiplayer.setVisible(false);
         menuMultiplayer.setManaged(false);
-        menuCarregando.setVisible(false);
-        menuCarregando.setManaged(false);
-        if (codigoSalaContainer != null) {
-            codigoSalaContainer.setVisible(false);
-            codigoSalaContainer.setManaged(false);
-        }
     }
 
     private void showMultiplayerMenu() {
@@ -134,36 +114,9 @@ public class MenuInicialController {
         menuPrincipal.setManaged(false);
         menuMultiplayer.setVisible(true);
         menuMultiplayer.setManaged(true);
-        menuCarregando.setVisible(false);
-        menuCarregando.setManaged(false);
         ipInput.clear();
         btnEntrarSala.setDisable(true);
-        if (codigoSalaContainer != null) {
-            codigoSalaContainer.setVisible(false);
-            codigoSalaContainer.setManaged(false);
-        }
         Platform.runLater(ipInput::requestFocus);
-    }
-
-    private void showLoadingMenu(String message) {
-        logoImage.setVisible(false);
-        logoImage.setManaged(false);
-        menuPrincipal.setVisible(false);
-        menuPrincipal.setManaged(false);
-        menuMultiplayer.setVisible(false);
-        menuMultiplayer.setManaged(false);
-        menuCarregando.setVisible(true);
-        menuCarregando.setManaged(true);
-        labelCarregando.setText(message);
-    }
-
-    private void showLoadingMenuWithCode(String message, String roomCode) {
-        showLoadingMenu(message);
-        if (labelCodigoSala != null && codigoSalaContainer != null) {
-            labelCodigoSala.setText(roomCode);
-            codigoSalaContainer.setVisible(true);
-            codigoSalaContainer.setManaged(true);
-        }
     }
 
     private void showTutorialModal() {
@@ -264,16 +217,8 @@ public class MenuInicialController {
         }
     }
 
-    private void cancelConnection() {
-        showMainMenu();
-    }
-
     private void showError(String message) {
         Platform.runLater(() -> UIAlert.mostrarAlerta(rootPane, "Erro", message));
-    }
-
-    private void copyRoomCodeToClipboard() {
-        ClipboardUtils.copyWithFeedback(labelCodigoSala.getText(), btnCopiarCodigo);
     }
 
     private void sairAplicacao() {

@@ -586,9 +586,3 @@
 .progress-indicator {
     -fx-progress-color: #a0d4c8;
 }
-
-#labelCarregando {
-    -fx-text-fill: #a0d4c8;
-    -fx-font-size: 24px;
-    -fx-font-weight: bold;
-}
