@@ -96,7 +96,7 @@ public record RelayConfig(
 
     public static RelayConfig fromEnvironment(Map<String, String> env) {
         String host = readString(env, "RELAY_HOST", DEFAULT_HOST);
-        int port = readInt(env, "RELAY_PORT", DEFAULT_PORT, 0, 65535);
+        int port = readPort(env);
         int healthPort = readInt(env, "RELAY_HEALTH_PORT", DEFAULT_HEALTH_PORT, 0, 65535);
         String wsPath = readString(env, "RELAY_WS_PATH", DEFAULT_WS_PATH);
         int maxRooms = readInt(env, "RELAY_MAX_ROOMS", DEFAULT_MAX_ROOMS, 1, 100_000);
@@ -110,6 +110,14 @@ public record RelayConfig(
 
         return new RelayConfig(host, port, healthPort, wsPath, maxRooms, waitingTtl, idleTtl, graceWindow,
                 maxPayloadBytes, maxMsgs, maxCreates, ringSize);
+    }
+
+    private static int readPort(Map<String, String> env) {
+        String relayPort = env.get("RELAY_PORT");
+        if (relayPort != null && !relayPort.isBlank()) {
+            return readInt(env, "RELAY_PORT", DEFAULT_PORT, 0, 65535);
+        }
+        return readInt(env, "PORT", DEFAULT_PORT, 0, 65535);
     }
 
     private static String readString(Map<String, String> env, String key, String defaultValue) {

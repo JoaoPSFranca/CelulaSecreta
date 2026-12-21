@@ -73,8 +73,41 @@ class RelayConfigTest {
         assertThrows(IllegalArgumentException.class, () -> new RelayConfig(
                 "127.0.0.1", 8080, 0, "/ws", 10, Duration.ZERO, Duration.ofSeconds(10),
                 Duration.ofSeconds(5), 1024, 10, 5, 16));
+        assertThrows(IllegalArgumentException.class, () -> RelayConfig.fromEnvironment(Map.of("PORT", "abc")));
+        assertThrows(IllegalArgumentException.class, () -> RelayConfig.fromEnvironment(Map.of("PORT", "70000")));
         assertThrows(IllegalArgumentException.class, () -> new RelayConfig(
                 "127.0.0.1", 8080, 0, "/ws", 10, Duration.ofSeconds(10), Duration.ofSeconds(10),
                 Duration.ofSeconds(5), 1024, 10, 5, 0));
+    }
+
+    @Test
+    void supportsPaasPortFallbackAndHealthPortZeroDisablesHealthServer() throws Exception {
+        // PORT isolado
+        RelayConfig paasOnly = RelayConfig.fromEnvironment(Map.of("PORT", "3000"));
+        assertEquals(3000, paasOnly.port());
+
+        // RELAY_PORT prevalece sobre PORT
+        RelayConfig relayWins = RelayConfig.fromEnvironment(Map.of("RELAY_PORT", "9090", "PORT", "3000"));
+        assertEquals(9090, relayWins.port());
+
+        // RELAY_PORT em branco cai para PORT
+        RelayConfig blankFallsBack = RelayConfig.fromEnvironment(Map.of("RELAY_PORT", "  ", "PORT", "4000"));
+        assertEquals(4000, blankFallsBack.port());
+
+        // RELAY_HEALTH_PORT=0 desativa HealthHttpServer com segurança
+        RelayConfig noHealth = RelayConfig.fromEnvironment(Map.of(
+                "RELAY_HOST", "127.0.0.1",
+                "RELAY_PORT", "0",
+                "RELAY_HEALTH_PORT", "0"
+        ));
+        assertEquals(0, noHealth.healthPort());
+        RelayServer server = new RelayServer(noHealth);
+        try {
+            server.startAndAwait(Duration.ofSeconds(5));
+            assertEquals(-1, server.getActualHealthPort());
+            assertTrue(server.getActualPort() > 0);
+        } finally {
+            server.stopRelay(500);
+        }
     }
 }
