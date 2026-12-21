@@ -1,11 +1,14 @@
 package br.edu.ifsp.pep;
 
 import br.edu.ifsp.pep.model.Carta;
+import br.edu.ifsp.pep.model.EstruturaCelular;
 import br.edu.ifsp.pep.model.Pergunta;
 import br.edu.ifsp.pep.service.CartaService;
 import br.edu.ifsp.pep.service.PerguntaService;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -17,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CartaPerguntaServiceTest {
@@ -25,22 +30,19 @@ class CartaPerguntaServiceTest {
     private final List<Pergunta> perguntas = new PerguntaService().carregarPerguntas();
 
     @Test
-    void cartasDevemTerIdsUnicos1A20EFlagCelulaTrue() {
-        assertEquals(20, cartas.size());
-        List<Integer> idsOrdenados = cartas.stream().map(Carta::id).sorted().toList();
-        assertEquals(IntStream.rangeClosed(1, 20).boxed().toList(), idsOrdenados);
-        assertTrue(cartas.stream().allMatch(Carta::celula), "Todas as 20 cartas são células/organismos (celula=true).");
-    }
+    void invariantesGenericasDeCartasEPerguntas() {
+        assertFalse(cartas.isEmpty());
+        assertFalse(perguntas.isEmpty());
+        List<Integer> idsCartas = cartas.stream().map(Carta::id).sorted().toList();
+        assertEquals(IntStream.rangeClosed(1, cartas.size()).boxed().toList(), idsCartas);
+        assertTrue(cartas.stream().allMatch(Carta::celula));
 
-    @Test
-    void perguntasDevemTerIdsUnicos1A39ECategoriaNaoNula() {
-        assertEquals(39, perguntas.size());
-        List<Integer> idsOrdenados = perguntas.stream().map(Pergunta::id).sorted().toList();
-        assertEquals(IntStream.rangeClosed(1, 39).boxed().toList(), idsOrdenados);
+        List<Integer> idsPerguntas = perguntas.stream().map(Pergunta::id).sorted().toList();
+        assertEquals(IntStream.rangeClosed(1, perguntas.size()).boxed().toList(), idsPerguntas);
         for (Pergunta p : perguntas) {
             assertNotNull(p.categoria(), "Categoria nula na pergunta " + p.id());
             assertNotNull(p.texto());
-            assertTrue(!p.texto().isBlank(), "Texto vazio na pergunta " + p.id());
+            assertFalse(p.texto().isBlank(), "Texto vazio na pergunta " + p.id());
         }
     }
 
@@ -54,21 +56,22 @@ class CartaPerguntaServiceTest {
     }
 
     @Test
-    void assinaturasBooleanasDas20CartasDevemSerUnicas() {
+    void assinaturasBooleanasDasCartasDevemSerUnicas() {
         Map<String, String> assinaturaParaCarta = new HashMap<>();
         for (Carta c : cartas) {
             String assinatura = perguntas.stream()
                     .map(p -> p.testar(c) ? "1" : "0")
                     .collect(Collectors.joining());
             String existente = assinaturaParaCarta.put(assinatura, c.nome());
-            assertEquals(null, existente,
-                    "Colisão de assinatura booleana entre " + existente + " e " + c.nome());
+            assertNull(existente, "Colisão de assinatura booleana entre " + existente + " e " + c.nome());
         }
         assertEquals(cartas.size(), assinaturaParaCarta.size());
     }
 
     @Test
-    void contagensEsperadasDePerguntasCorrigidasEReincluidas() {
+    void snapshotCatalogoAtual20Cartas39PerguntasEContagens() {
+        assertEquals(20, cartas.size());
+        assertEquals(39, perguntas.size());
         Map<Integer, Long> esperados = Map.of(
                 6, 15L,
                 11, 5L,
@@ -86,8 +89,8 @@ class CartaPerguntaServiceTest {
                     .filter(item -> item.id() == e.getKey())
                     .findFirst()
                     .orElseThrow();
-            long count = cartas.stream().filter(p::testar).count();
-            assertEquals(e.getValue(), count, "Contagem inesperada para P" + e.getKey() + ": " + p.texto());
+            assertEquals(e.getValue(), cartas.stream().filter(p::testar).count(),
+                    "Contagem inesperada para P" + e.getKey() + ": " + p.texto());
         }
     }
 
@@ -116,32 +119,46 @@ class CartaPerguntaServiceTest {
     }
 
     @Test
-    void matchingDeTokensDeveSerExatoENormalizadoSemSubstringAmbigua() {
+    void predicatesTipadosPorEstruturaDevemSerExatos() {
         var reino = cartas.get(0).reino();
         Carta soNucleolo = new Carta(901, "Ficticia1", "Img", "Desc", true, 1, reino,
-                List.of(), List.of(), List.of("nucleolo"));
-        Carta tokenFalso = new Carta(902, "Ficticia2", "Img", "Desc", true, 1, reino,
-                List.of(), List.of(), List.of("nucleo_falso", "reticulo_falso", "vacuolo_estranho"));
-        Carta normalizada = new Carta(903, "Ficticia3", "Img", "Desc", true, 1, reino,
-                List.of(" eucarionte "), List.of(), List.of("  MITOCONDRIA "));
+                List.of(), List.of(), List.of(EstruturaCelular.NUCLEOLO));
+        Carta normalizada = new Carta(902, "Ficticia2", "Img", "Desc", true, 1, reino,
+                List.of(" eucarionte "), List.of(), List.of(EstruturaCelular.MITOCONDRIA));
 
         Pergunta p1 = perguntas.stream().filter(p -> p.id() == 1).findFirst().orElseThrow();
         Pergunta p6 = perguntas.stream().filter(p -> p.id() == 6).findFirst().orElseThrow();
         Pergunta p7 = perguntas.stream().filter(p -> p.id() == 7).findFirst().orElseThrow();
-        Pergunta p12 = perguntas.stream().filter(p -> p.id() == 12).findFirst().orElseThrow();
-        Pergunta p13 = perguntas.stream().filter(p -> p.id() == 13).findFirst().orElseThrow();
         Pergunta p16 = perguntas.stream().filter(p -> p.id() == 16).findFirst().orElseThrow();
-        Pergunta p30 = perguntas.stream().filter(p -> p.id() == 30).findFirst().orElseThrow();
 
         assertTrue(p16.testar(soNucleolo));
-        assertFalse(p6.testar(soNucleolo), "nucleolo não deve casar por substring com a pergunta de núcleo (P6).");
-
-        assertFalse(p6.testar(tokenFalso), "nucleo_falso não deve casar por substring com P6.");
-        assertFalse(p30.testar(tokenFalso), "nucleo_falso não deve casar por substring com P30.");
-        assertFalse(p12.testar(tokenFalso), "reticulo_falso não deve casar por substring com P12.");
-        assertFalse(p13.testar(tokenFalso), "vacuolo_estranho não deve casar por substring com P13.");
-
+        assertFalse(p6.testar(soNucleolo), "NUCLEOLO não deve casar com a pergunta de núcleo (P6).");
         assertTrue(p1.testar(normalizada), "Propriedade deve ignorar espaços e maiúsculas.");
-        assertTrue(p7.testar(normalizada), "Token de organela deve ignorar espaços e maiúsculas.");
+        assertTrue(p7.testar(normalizada));
+    }
+
+    @Test
+    void carregarDeStreamDeveRejeitarEntradasInvalidas() {
+        assertThrows(IllegalArgumentException.class, () -> CartaService.carregarDeStream(null));
+        assertThrows(IllegalArgumentException.class, () -> carregarJson("{json invalido"));
+        assertThrows(IllegalArgumentException.class, () -> carregarJson("""
+                {"reinos":[{"id":1,"nome":"A","descricao":"D"}],"cartas":[],"extra":1}"""));
+        assertThrows(IllegalArgumentException.class, () -> carregarJson("""
+                {"reinos":[{"id":1,"nome":"A","descricao":"D"}],"cartas":[
+                  {"id":1,"nome":"C","nomeImagem":"I","descricao":"D","celula":true,"nivelDificuldade":1,"reinoId":99,"propriedades":[],"funcoes":[],"organelas":["dna"]}
+                ]}"""));
+        assertThrows(IllegalArgumentException.class, () -> carregarJson("""
+                {"reinos":[{"id":1,"nome":"A","descricao":"D"}],"cartas":[
+                  {"id":1,"nome":"C1","nomeImagem":"I1","descricao":"D","celula":true,"nivelDificuldade":1,"reinoId":1,"propriedades":[],"funcoes":[],"organelas":["dna"]},
+                  {"id":1,"nome":"C2","nomeImagem":"I2","descricao":"D","celula":true,"nivelDificuldade":1,"reinoId":1,"propriedades":[],"funcoes":[],"organelas":["dna"]}
+                ]}"""));
+        assertThrows(IllegalArgumentException.class, () -> carregarJson("""
+                {"reinos":[{"id":1,"nome":"A","descricao":"D"}],"cartas":[
+                  {"id":1,"nome":"C","nomeImagem":"I","descricao":"D","celula":true,"nivelDificuldade":1,"reinoId":1,"propriedades":[],"funcoes":[],"organelas":["token_inexistente"]}
+                ]}"""));
+    }
+
+    private static List<Carta> carregarJson(String json) {
+        return CartaService.carregarDeStream(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
     }
 }

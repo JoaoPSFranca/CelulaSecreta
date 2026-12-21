@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,28 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AssetIntegrityTest {
 
-    private static Path resolveImagesDir() {
-        Path direct = Path.of("src/main/resources/images");
-        if (Files.isDirectory(direct)) {
-            return direct;
-        }
-        Path fromRoot = Path.of("src/CelulaSecretaV2/src/main/resources/images");
-        assertTrue(Files.isDirectory(fromRoot), "Diretório de imagens não encontrado.");
-        return fromRoot;
-    }
-
-    private static Set<String> listExactFileNames(Path dir) throws IOException {
-        try (Stream<Path> stream = Files.list(dir)) {
-            return stream
-                    .filter(Files::isRegularFile)
-                    .map(p -> p.getFileName().toString())
-                    .collect(Collectors.toCollection(TreeSet::new));
-        }
-    }
-
     @Test
     void todasAsImagensDeCartasDevemExistirComCaseExatoESemExtras() throws IOException {
-        Path imagesDir = resolveImagesDir();
+        Path imagesDir = ProjectPaths.resolveImagesDir();
         List<Carta> cartas = new CartaService().carregarCartas();
         Set<String> expectedFiles = cartas.stream()
                 .map(c -> c.nomeImagem() + ".png")
@@ -51,7 +31,7 @@ class AssetIntegrityTest {
         for (String pasta : List.of("carta_menor", "carta_maior", "carta_sorteada")) {
             Path subDir = imagesDir.resolve(pasta);
             assertTrue(Files.isDirectory(subDir), "Pasta ausente: " + pasta);
-            Set<String> actualFiles = listExactFileNames(subDir);
+            Set<String> actualFiles = ProjectPaths.listExactFileNames(subDir);
 
             Set<String> faltantes = new TreeSet<>(expectedFiles);
             faltantes.removeAll(actualFiles);
@@ -65,8 +45,8 @@ class AssetIntegrityTest {
 
     @Test
     void imagensAuxiliaresDevemExistirESemArquivosOrfaos() throws IOException {
-        Path imagesDir = resolveImagesDir();
-        Set<String> rootFiles = listExactFileNames(imagesDir);
+        Path imagesDir = ProjectPaths.resolveImagesDir();
+        Set<String> rootFiles = ProjectPaths.listExactFileNames(imagesDir);
 
         assertTrue(rootFiles.contains("background.png"), "background.png ausente.");
         assertTrue(rootFiles.contains("icon.png"), "icon.png ausente.");

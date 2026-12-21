@@ -1,6 +1,8 @@
 package br.edu.ifsp.pep.docs;
 
+import br.edu.ifsp.pep.ProjectPaths;
 import br.edu.ifsp.pep.model.Carta;
+import br.edu.ifsp.pep.model.EstruturaCelular;
 import br.edu.ifsp.pep.model.OrganelaInfo;
 import br.edu.ifsp.pep.model.Pergunta;
 import br.edu.ifsp.pep.protocol.ChallengeItemData;
@@ -13,14 +15,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Gerador automático de catálogos Markdown em {@code docs/} a partir dos serviços reais do jogo.
@@ -31,9 +32,9 @@ public class GameDocsGenerator {
     private static final List<String> PASTAS_CARTAS = List.of("carta_menor", "carta_maior", "carta_sorteada");
 
     public static void main(String[] args) throws IOException {
-        Path projectDir = resolveProjectDir();
-        Path outputDir = args.length > 0 ? Path.of(args[0]) : resolveDefaultDocsDir(projectDir);
-        Path imagesDir = projectDir.resolve("src/main/resources/images");
+        Path repoRoot = ProjectPaths.resolveRepoRoot();
+        Path outputDir = args.length > 0 ? Path.of(args[0]) : repoRoot.resolve("docs");
+        Path imagesDir = ProjectPaths.resolveImagesDir();
 
         Files.createDirectories(outputDir);
 
@@ -54,43 +55,14 @@ public class GameDocsGenerator {
         System.out.println("Documentação gerada em: " + outputDir.toAbsolutePath());
     }
 
-    private static Path resolveProjectDir() {
-        Path cwd = Path.of("").toAbsolutePath();
-        if (Files.isDirectory(cwd.resolve("src/main/resources/images"))) {
-            return cwd;
-        }
-        Path sub = cwd.resolve("src/CelulaSecretaV2");
-        if (Files.isDirectory(sub.resolve("src/main/resources/images"))) {
-            return sub;
-        }
-        throw new IllegalStateException("Não foi possível localizar src/CelulaSecretaV2 a partir de " + cwd);
-    }
-
-    private static Path resolveDefaultDocsDir(Path projectDir) {
-        if (projectDir.getFileName().toString().equals("CelulaSecretaV2")
-                && projectDir.getParent() != null
-                && projectDir.getParent().getParent() != null) {
-            return projectDir.getParent().getParent().resolve("docs");
-        }
-        return projectDir.resolve("docs");
-    }
-
-    private static Set<String> listExactNames(Path dir) throws IOException {
-        try (Stream<Path> s = Files.list(dir)) {
-            return s.filter(Files::isRegularFile)
-                    .map(p -> p.getFileName().toString())
-                    .collect(Collectors.toCollection(TreeSet::new));
-        }
-    }
-
     private static String escapeCell(String text) {
-        return text == null ? "" : text.replace("|", "\\|").replace("\n", " ");
+        return text == null ? "" : text.replace("|", "\\|").replace("\r", "").replace("\n", " ");
     }
 
     private static String gerarCatalogoCartas(List<Carta> cartas, Path imagesDir) throws IOException {
         Map<String, Set<String>> arquivosPorPasta = new LinkedHashMap<>();
         for (String pasta : PASTAS_CARTAS) {
-            arquivosPorPasta.put(pasta, listExactNames(imagesDir.resolve(pasta)));
+            arquivosPorPasta.put(pasta, ProjectPaths.listExactFileNames(imagesDir.resolve(pasta)));
         }
 
         Map<String, Long> porReino = new TreeMap<>();
@@ -125,6 +97,9 @@ public class GameDocsGenerator {
             if (okTodas) {
                 pngsOk++;
             }
+            String tokens = c.organelas().stream()
+                    .map(EstruturaCelular::token)
+                    .collect(Collectors.joining("`, `"));
             String status = okTodas ? "OK (3/3)" : "FALTANTE";
             sb.append("| ").append(c.id())
                     .append(" | ").append(escapeCell(c.nome()))
@@ -132,7 +107,7 @@ public class GameDocsGenerator {
                     .append(" | ").append(c.nivelDificuldade())
                     .append(" | ").append(escapeCell(c.descricao()))
                     .append(" | ").append(escapeCell(String.join("; ", c.funcoes())))
-                    .append(" | `").append(String.join("`, `", c.organelas())).append("`")
+                    .append(" | `").append(tokens).append("`")
                     .append(" | `").append(arquivo).append("`")
                     .append(" | ").append(status)
                     .append(" |\n");
@@ -240,12 +215,12 @@ public class GameDocsGenerator {
             porCategoria.merge(info.categoria(), 1L, Long::sum);
         }
 
-        Set<String> tokensCartas = new TreeSet<>();
+        Set<EstruturaCelular> estruturasCartas = EnumSet.noneOf(EstruturaCelular.class);
         for (Carta c : cartas) {
-            tokensCartas.addAll(c.organelas());
+            estruturasCartas.addAll(c.organelas());
         }
-        long cobertos = tokensCartas.stream()
-                .filter(t -> glossarioService.buscarPorToken(t).isPresent())
+        long cobertos = estruturasCartas.stream()
+                .filter(e -> glossarioService.buscar(e).isPresent())
                 .count();
 
         StringBuilder sb = new StringBuilder();
@@ -253,7 +228,7 @@ public class GameDocsGenerator {
         sb.append("> Gerado automaticamente por `GameDocsGenerator` a partir de `GlossarioService` e `CartaService`. Não edite manualmente.\n\n");
         sb.append("## Resumo\n\n");
         sb.append("- **Total de entradas:** ").append(todos.size()).append('\n');
-        sb.append("- **Cobertura de tokens das cartas:** ").append(cobertos).append('/').append(tokensCartas.size()).append('\n');
+        sb.append("- **Cobertura de tokens das cartas:** ").append(cobertos).append('/').append(estruturasCartas.size()).append('\n');
         sb.append("- **Por categoria:** ");
         sb.append(porCategoria.entrySet().stream()
                 .map(e -> e.getKey().getRotulo() + " (" + e.getValue() + ")")
