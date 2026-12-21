@@ -62,7 +62,9 @@ Todas as mensagens trocadas entre cliente e relay são encapsuladas em `NetEnvel
 
 ---
 
-## 3. Payloads de Jogo (14 tipos)
+## 3. Payloads de Jogo (12 tipos raiz + 2 sub-DTOs aninhados)
+
+Total de mensagens raiz em `NetPayload`: **27** (`15` controle + `12` jogo). `ChallengeQuestion` e `ChallengeReviewItem` são `record`s top-level em `br.edu.ifsp.pep.protocol` usados **somente de forma aninhada** dentro de `CHALLENGE_SETUP` e `CHALLENGE_OVER` (não pertencem a `permits NetPayload` e são rejeitados se enviados soltos na raiz).
 
 | `"kind"` | Record | Campos | Observações |
 |---|---|---|---|
@@ -74,12 +76,16 @@ Todas as mensagens trocadas entre cliente e relay são encapsuladas em `NetEnvel
 | `CHALLENGE_ACCEPT` | `ChallengeAccept` | `cronometrado` | Aceita convite da Fase 2. |
 | `CHALLENGE_DECLINE` | `ChallengeDecline` | *(vazio)* | Recusa convite da Fase 2. |
 | `CHALLENGE_CANCEL` | `ChallengeCancel` | `motivo` | Cancela pedido/espera em `CHALLENGE_PENDING` ou `CHALLENGE_ACTIVE` **sem** encerrar a sala. |
-| `CHALLENGE_QUESTION` | `ChallengeQuestionDto` | `id`, `pergunta`, `opcoes` (4 distintas), `topico`, `dificuldade` (`1–3`) | DTO público **sem** `respostaCorreta` nem `explicacao`. |
-| `CHALLENGE_SETUP` | `ChallengeSetup` | `questoes` (não vazia), `cronometrado` | Relay → ambos: 10 questões geradas por `ChallengeValidator` sem gabarito. |
+| `CHALLENGE_SETUP` | `ChallengeSetup` | `questoes` (`List<ChallengeQuestion>`, não vazia), `cronometrado` | Relay → ambos: 10 questões geradas por `ChallengeValidator` sem gabarito. |
 | `CHALLENGE_SUBMIT` | `ChallengeSubmit` | `questionIds`, `respostasEscolhidas` (aceita `null` por slot), `cronometrado`, `tempoTotalSegundos` | Submissão de respostas do jogador. |
-| `CHALLENGE_REVIEW_ITEM` | `ChallengeReviewItemDto` | `questionId`, `pergunta`, `alternativaMarcada`, `respostaCorreta`, `acertou`, `explicacao` | Item de gabarito comentado retornado apenas em `CHALLENGE_OVER`. |
-| `CHALLENGE_OVER` | `ChallengeOver` | `vencedorRole`, `meuAcertos`, `oponenteAcertos`, `meuTempoSegundos`, `oponenteTempoSegundos`, `cronometrado`, `mensagemResultado`, `revisao` | Enviado **somente após ambos submeterem**; `vencedorRole` pode ser `"HOST"`, `"GUEST"` ou `"EMPATE"`. |
+| `CHALLENGE_OVER` | `ChallengeOver` | `vencedorRole`, `meuAcertos`, `oponenteAcertos`, `meuTempoSegundos`, `oponenteTempoSegundos`, `cronometrado`, `mensagemResultado`, `revisao` (`List<ChallengeReviewItem>`) | Enviado **somente após ambos submeterem**; `vencedorRole` pode ser `"HOST"`, `"GUEST"` ou `"EMPATE"`. |
 | `GAME_ABORTED` | `GameAborted` | `motivo` | Saída voluntária/aborto da partida; encerra a sala e notifica o outro par. |
+
+### Sub-DTOs aninhados (fora de `NetPayload`)
+| Record (`br.edu.ifsp.pep.protocol`) | Campos | Onde aparece |
+|---|---|---|
+| `ChallengeQuestion` | `id`, `pergunta`, `opcoes` (4 distintas), `topico`, `dificuldade` (`1–3`) | Aninhado em `ChallengeSetup.questoes` (**sem** `respostaCorreta` nem `explicacao`). |
+| `ChallengeReviewItem` | `questionId`, `pergunta`, `alternativaMarcada`, `respostaCorreta`, `acertou`, `explicacao` | Aninhado em `ChallengeOver.revisao` (emitido apenas após término da Fase 2). |
 
 ---
 
@@ -108,7 +114,7 @@ Todas as mensagens trocadas entre cliente e relay são encapsuladas em `NetEnvel
 - **Tie-break da Fase 2:** em `CHALLENGE_REQUEST` simultâneo, **`HOST` prevalece** de forma determinística (se `GUEST` chegou antes, `challengeRequester` passa a ser `HOST` e o pedido do `HOST` é encaminhado ao `GUEST`; se `HOST` chegou antes, o pedido concorrente do `GUEST` é ignorado avançando seu `seq`).
 - **`CHALLENGE_CANCEL` vs `GAME_ABORTED`:** `CHALLENGE_CANCEL` cancela apenas a preparação/andamento do Desafio (Fase 2) sem fechar a sala; `GAME_ABORTED` e `LEAVE_ROOM` encerram a partida e fecham a sala.
 - **Validação autoritativa (`ChallengeValidator`):**
-  - `ChallengeSetup` envia apenas `ChallengeQuestionDto` (**sem** `respostaCorreta` nem `explicacao`), com 10 questões e alternativas embaralhadas.
+  - `ChallengeSetup` envia apenas `ChallengeQuestion` (**sem** `respostaCorreta` nem `explicacao`), com 10 questões e alternativas embaralhadas.
   - O relay mede o tempo decorrido (`System.nanoTime()`) e, quando `cronometrado = true`, **o tempo do servidor prevalece** sobre o valor enviado pelo cliente.
   - `CHALLENGE_OVER` (incluindo `revisao` com gabarito e explicações) é emitido **somente depois que ambos os jogadores concluem `CHALLENGE_SUBMIT`**. No modo sem cronômetro, o desempate ignora tempo.
 - **Privacidade em logs:** `resumeToken` e carta secreta **nunca** são registrados em logs.
