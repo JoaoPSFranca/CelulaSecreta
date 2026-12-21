@@ -69,20 +69,21 @@ class CartaPerguntaServiceTest {
     }
 
     @Test
-    void snapshotCatalogoAtual20Cartas39PerguntasEContagens() {
+    void snapshotCatalogoAtual20Cartas40PerguntasEContagens() {
         assertEquals(20, cartas.size());
-        assertEquals(39, perguntas.size());
-        Map<Integer, Long> esperados = Map.of(
-                6, 15L,
-                11, 5L,
-                13, 8L,
-                16, 3L,
-                26, 1L,
-                29, 1L,
-                30, 1L,
-                37, 9L,
-                38, 9L,
-                39, 8L
+        assertEquals(40, perguntas.size());
+        Map<Integer, Long> esperados = Map.ofEntries(
+                Map.entry(6, 10L),
+                Map.entry(11, 5L),
+                Map.entry(13, 8L),
+                Map.entry(16, 3L),
+                Map.entry(26, 1L),
+                Map.entry(29, 1L),
+                Map.entry(30, 1L),
+                Map.entry(37, 9L),
+                Map.entry(38, 9L),
+                Map.entry(39, 8L),
+                Map.entry(40, 6L)
         );
         for (Map.Entry<Integer, Long> e : esperados.entrySet()) {
             Pergunta p = perguntas.stream()

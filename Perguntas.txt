@@ -6,7 +6,7 @@ REINO_TIPO
 [5] Pertence ao Reino Plantae?
 
 ESTRUTURAS_GERAIS
-[6] Possui Núcleo definido representado na carta? (Núcleo e/ou Membrana Nuclear)
+[6] Possui Núcleo representado na carta? (rótulo Núcleo, Macronúcleo ou Micronúcleo)
 [9] Possui Membrana Plasmática representada na carta?
 [10] Possui Membrana Celular representada na carta?
 [11] Possui Parede Celular representada na carta?
@@ -14,6 +14,7 @@ ESTRUTURAS_GERAIS
 [18] Possui Plasmídio representado na carta?
 [38] Possui Citoplasma representado na carta?
 [39] Possui DNA representado na carta?
+[40] Possui Membrana Nuclear representada na carta?
 
 ORGANELAS
 [7] Possui Mitocôndria representada na carta?

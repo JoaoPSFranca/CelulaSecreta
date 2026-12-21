@@ -69,8 +69,8 @@ public class PerguntaService {
                 CategoriaPergunta.REINO_TIPO));
 
         // --- Perguntas sobre Estruturas Gerais e Organelas ---
-        perguntas.add(new Pergunta(6, "Possui Núcleo definido representado na carta? (Núcleo e/ou Membrana Nuclear)",
-                carta -> possuiAlguma(carta, NUCLEO, NUCLEO_FERRADURA, MEMBRANA_NUCLEAR, MACRONUCLEO, MICRONUCLEO),
+        perguntas.add(new Pergunta(6, "Possui Núcleo representado na carta? (rótulo Núcleo, Macronúcleo ou Micronúcleo)",
+                carta -> possuiAlguma(carta, NUCLEO, NUCLEO_FERRADURA, MACRONUCLEO, MICRONUCLEO),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(7, "Possui Mitocôndria representada na carta?",
                 carta -> possui(carta, MITOCONDRIA),
@@ -174,6 +174,9 @@ public class PerguntaService {
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
         perguntas.add(new Pergunta(39, "Possui DNA representado na carta?",
                 carta -> possui(carta, DNA),
+                CategoriaPergunta.ESTRUTURAS_GERAIS));
+        perguntas.add(new Pergunta(40, "Possui Membrana Nuclear representada na carta?",
+                carta -> possui(carta, MEMBRANA_NUCLEAR),
                 CategoriaPergunta.ESTRUTURAS_GERAIS));
 
         return perguntas;
