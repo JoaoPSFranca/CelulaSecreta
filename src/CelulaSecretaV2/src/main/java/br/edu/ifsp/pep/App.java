@@ -5,7 +5,9 @@ import br.edu.ifsp.pep.controller.MenuInicialController;
 import br.edu.ifsp.pep.model.Carta;
 import br.edu.ifsp.pep.network.GameSetup;
 import br.edu.ifsp.pep.service.CartaService;
+import br.edu.ifsp.pep.service.ChallengeService;
 import br.edu.ifsp.pep.service.GlossarioService;
+import br.edu.ifsp.pep.ui.GameAssetCache;
 import br.edu.ifsp.pep.ui.GlossarioModal;
 import br.edu.ifsp.pep.ui.UIAlert;
 import javafx.application.Application;
@@ -24,19 +26,32 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.List;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class App extends Application {
+
+    private static final Logger LOGGER = Logger.getLogger(App.class.getName());
 
     private static final double LOGICAL_WIDTH = 1366;
     private static final double LOGICAL_HEIGHT = 768;
     private static final double MIN_WIDTH = 960;
     private static final double MIN_HEIGHT = 600;
-    private static final String STYLESHEET_PATH = "/css/Style.css";
+    private static final List<String> STYLESHEET_PATHS = List.of(
+            "/css/base.css",
+            "/css/board.css",
+            "/css/modals.css",
+            "/css/challenge.css"
+    );
 
     private Stage primaryStage;
     private MainController mainController;
+
+    private final GameAssetCache assetCache = new GameAssetCache();
+    private final CartaService cartaService = new CartaService();
+    private final ChallengeService challengeService = new ChallengeService();
     private final GlossarioService glossarioService = new GlossarioService();
-    private final List<Carta> cartasCatalogo = List.copyOf(new CartaService().carregarCartas());
+    private final List<Carta> cartasCatalogo = List.copyOf(cartaService.carregarCartas());
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -47,9 +62,11 @@ public class App extends Application {
         double initialH = Math.min(LOGICAL_HEIGHT, visual.getHeight());
 
         Scene menuScene = loadMenuScene(initialW, initialH);
-        Image icone = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/images/icon.png")));
+        Image icone = assetCache.getIcon();
+        if (icone != null) {
+            stage.getIcons().add(icone);
+        }
 
-        stage.getIcons().add(icone);
         stage.setTitle("Célula Secreta");
         stage.setScene(menuScene);
         stage.setWidth(initialW);
@@ -61,7 +78,7 @@ public class App extends Application {
         stage.setResizable(true);
 
         stage.setOnCloseRequest(event -> {
-            System.out.println("Janela sendo fechada - limpando recursos...");
+            LOGGER.info("Janela sendo fechada - limpando recursos...");
             shutdownApplication();
         });
 
@@ -77,7 +94,9 @@ public class App extends Application {
 
         MenuInicialController menuController = menuLoader.getController();
         menuController.setGameSetupListener(this::startMainGame);
-        menuController.setGlossarioAction(() -> GlossarioModal.exibir(menuLogicalRoot, glossarioService, cartasCatalogo));
+        menuController.setGlossarioAction(
+                () -> GlossarioModal.exibir(menuLogicalRoot, glossarioService, cartasCatalogo, assetCache)
+        );
         return menuScene;
     }
 
@@ -108,7 +127,7 @@ public class App extends Application {
         viewportRoot.heightProperty().addListener((obs, o, n) -> updateScale.run());
 
         Scene scene = new Scene(viewportRoot, Math.max(width, 1), Math.max(height, 1));
-        applyStylesheet(scene);
+        applyStylesheets(scene);
         Platform.runLater(updateScale);
         return scene;
     }
@@ -125,12 +144,14 @@ public class App extends Application {
                 : LOGICAL_HEIGHT;
     }
 
-    private void applyStylesheet(Scene scene) {
-        URL cssUrl = getClass().getResource(STYLESHEET_PATH);
-        if (cssUrl != null) {
-            scene.getStylesheets().add(cssUrl.toExternalForm());
-        } else {
-            System.err.println("Aviso: stylesheet não encontrada em " + STYLESHEET_PATH);
+    private void applyStylesheets(Scene scene) {
+        for (String path : STYLESHEET_PATHS) {
+            URL cssUrl = getClass().getResource(path);
+            if (cssUrl != null) {
+                scene.getStylesheets().add(cssUrl.toExternalForm());
+            } else {
+                LOGGER.warning("Stylesheet não encontrada: " + path);
+            }
         }
     }
 
@@ -143,13 +164,14 @@ public class App extends Application {
             Scene scene = createResponsiveScene(gameLogicalRoot, "game-root", currentSceneWidth(), currentSceneHeight());
 
             mainController = fxmlLoader.getController();
+            mainController.setServices(assetCache, challengeService, glossarioService);
             mainController.setReturnToMenuCallback(this::returnToMenu);
             mainController.setupGame(setup);
 
             primaryStage.setScene(scene);
             primaryStage.show();
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Falha ao abrir a tela da partida.", e);
             showLoadErrorOnCurrentScene("Não foi possível abrir a tela da partida. Tente novamente.");
         }
     }
@@ -161,45 +183,32 @@ public class App extends Application {
         }
     }
 
-    /**
-     * Volta para o menu inicial, limpando os recursos da partida sem bloquear a UI com sleep.
-     */
     public void returnToMenu() {
-        System.out.println("Voltando para o menu inicial...");
-
+        LOGGER.info("Voltando para o menu inicial...");
         try {
             if (mainController != null) {
                 mainController.cleanup();
                 mainController = null;
             }
-
             primaryStage.setScene(loadMenuScene(currentSceneWidth(), currentSceneHeight()));
             primaryStage.show();
         } catch (Exception e) {
-            System.err.println("Erro ao voltar para o menu: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Erro ao voltar para o menu inicial.", e);
             showLoadErrorOnCurrentScene("Não foi possível retornar ao menu inicial.");
         }
     }
 
-    /**
-     * Encerra a aplicação de forma segura, limpando recursos sem sleep/System.exit abrupto na FX Thread.
-     * Threads auxiliares criadas em rede usam daemon (revisão completa na etapa R4).
-     */
     private void shutdownApplication() {
-        System.out.println("Iniciando encerramento seguro da aplicação...");
-
+        LOGGER.info("Iniciando encerramento seguro da aplicação...");
         try {
             if (mainController != null) {
                 mainController.cleanup();
                 mainController = null;
             }
         } catch (Exception e) {
-            System.err.println("Erro durante encerramento: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "Erro durante encerramento da aplicação.", e);
         }
-
-        System.out.println("Encerramento completo. Saindo...");
+        LOGGER.info("Encerramento completo. Saindo...");
         Platform.exit();
     }
 

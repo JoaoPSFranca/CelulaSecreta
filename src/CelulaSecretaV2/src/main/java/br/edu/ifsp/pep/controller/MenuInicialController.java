@@ -2,13 +2,11 @@ package br.edu.ifsp.pep.controller;
 
 import br.edu.ifsp.pep.network.GameSetup;
 import br.edu.ifsp.pep.protocol.ProtocolConstants;
+import br.edu.ifsp.pep.ui.TutorialModal;
 import br.edu.ifsp.pep.ui.UIAlert;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.image.ImageView;
@@ -17,10 +15,11 @@ import javafx.scene.layout.VBox;
 
 import java.util.Locale;
 import java.util.function.UnaryOperator;
+import java.util.logging.Logger;
 
 public class MenuInicialController {
 
-    private static final String TUTORIAL_MODAL_ID = "tutorialModal";
+    private static final Logger LOGGER = Logger.getLogger(MenuInicialController.class.getName());
     private static final int ROOM_CODE_LENGTH = ProtocolConstants.ROOM_CODE_LENGTH;
     private static final String ROOM_CODE_PATTERN = "[" + ProtocolConstants.ROOM_CODE_ALPHABET + "]{" + ROOM_CODE_LENGTH + "}";
 
@@ -35,7 +34,7 @@ public class MenuInicialController {
     @FXML private Button btnCriarSala;
     @FXML private Button btnVoltarMultiplayer;
     @FXML private Button btnSairAplicacao;
-    @FXML private TextField ipInput;
+    @FXML private TextField roomCodeInput;
     @FXML private ImageView logoImage;
 
     private GameSetupListener setupListener;
@@ -54,9 +53,6 @@ public class MenuInicialController {
         this.setupListener = listener;
     }
 
-    /**
-     * Hook limpo para ligar o painel de glossário (GlossarioService) na Wave 1B.
-     */
     public void setGlossarioAction(Runnable glossarioAction) {
         this.glossarioAction = glossarioAction;
     }
@@ -72,27 +68,25 @@ public class MenuInicialController {
             }
             return change;
         };
-        ipInput.setTextFormatter(new TextFormatter<>(filter));
-        ipInput.setOnAction(e -> {
+        roomCodeInput.setTextFormatter(new TextFormatter<>(filter));
+        roomCodeInput.setOnAction(e -> {
             if (!btnEntrarSala.isDisabled()) {
                 joinGame();
             }
         });
-        ipInput.textProperty().addListener((obs, oldVal, newVal) -> {
+        roomCodeInput.textProperty().addListener((obs, oldVal, newVal) -> {
             String trimmed = newVal == null ? "" : newVal.trim();
             btnEntrarSala.setDisable(trimmed.length() != ROOM_CODE_LENGTH);
         });
     }
 
     private void setupButtonActions() {
-        // Menu Principal
         btnJogarSozinho.setOnAction(e -> startSinglePlayer());
         btnMultiplayer.setOnAction(e -> showMultiplayerMenu());
-        btnComoJogar.setOnAction(e -> showTutorialModal());
+        btnComoJogar.setOnAction(e -> TutorialModal.exibir(rootPane));
         btnGlossarioMenu.setOnAction(e -> openGlossario());
         btnSairAplicacao.setOnAction(e -> sairAplicacao());
 
-        // Menu Multiplayer
         btnEntrarSala.setOnAction(e -> joinGame());
         btnCriarSala.setOnAction(e -> hostGame());
         btnVoltarMultiplayer.setOnAction(e -> showMainMenu());
@@ -114,79 +108,16 @@ public class MenuInicialController {
         menuPrincipal.setManaged(false);
         menuMultiplayer.setVisible(true);
         menuMultiplayer.setManaged(true);
-        ipInput.clear();
+        roomCodeInput.clear();
         btnEntrarSala.setDisable(true);
-        Platform.runLater(ipInput::requestFocus);
-    }
-
-    private void showTutorialModal() {
-        VBox card = new VBox(16);
-        card.getStyleClass().add("modal-card");
-        card.setMaxSize(760, 580);
-        card.setAlignment(Pos.CENTER);
-
-        Label titulo = new Label("Como Jogar — Célula Secreta");
-        titulo.getStyleClass().add("modal-title");
-
-        VBox sections = new VBox(14);
-        sections.setFillWidth(true);
-        sections.getChildren().addAll(
-                buildTutorialSection("Objetivo",
-                        "Descubra qual é a carta secreta do oponente fazendo perguntas de Sim ou Não antes que ele descubra a sua."),
-                buildTutorialSection("Fase 1 — Tabuleiro de Cartas",
-                        "• Clique em qualquer carta para virá-la e eliminar possibilidades (como em Cara a Cara).\n"
-                        + "• Passe o mouse sobre uma carta para ampliar e ler todas as estruturas identificadas.\n"
-                        + "• No seu turno, clique em \"Fazer Pergunta\" para escolher uma pergunta ou em \"Palpitar\" para arriscar a carta secreta."),
-                buildTutorialSection("Critério importante: o que está representado na carta",
-                        "Toda pergunta da Fase 1 avalia apenas as estruturas e rótulos efetivamente representados na ilustração da carta. "
-                        + "Se uma estrutura existir na célula real mas não estiver rotulada na carta, responda \"Não\"."),
-                buildTutorialSection("Fase 2 — Desafio de Quiz",
-                        "Após o fim da Fase 1, você pode jogar o Desafio com 10 questões de múltipla escolha. "
-                        + "Antes de iniciar, você verá um aviso e poderá escolher entre o modo com cronômetro ou o modo estudo (sem tempo). "
-                        + "Ao final, será exibido o placar completo com gabarito e explicações."),
-                buildTutorialSection("Glossário",
-                        "Use o botão \"Glossário\" no menu ou durante a partida para consultar rapidamente a definição de organelas, estruturas e reinos.")
-        );
-
-        ScrollPane scroll = new ScrollPane(sections);
-        scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(380);
-        scroll.setStyle("-fx-background-color: transparent; -fx-padding: 4;");
-
-        Button btnFechar = new Button("Entendi");
-        btnFechar.getStyleClass().add("round-button");
-        btnFechar.setDefaultButton(true);
-        btnFechar.setStyle("-fx-padding: 8 36 8 36;");
-
-        card.getChildren().addAll(titulo, scroll, btnFechar);
-
-        StackPane backdrop = UIAlert.mostrarModal(rootPane, TUTORIAL_MODAL_ID, card, () -> {});
-        btnFechar.setOnAction(e -> UIAlert.fecharModal(rootPane, backdrop));
-        Platform.runLater(btnFechar::requestFocus);
-    }
-
-    private VBox buildTutorialSection(String heading, String body) {
-        Label h = new Label(heading);
-        h.getStyleClass().add("tutorial-section-title");
-        h.setWrapText(true);
-
-        Label b = new Label(body);
-        b.getStyleClass().add("modal-subtitle");
-        b.setStyle("-fx-font-size: 14px;");
-        b.setWrapText(true);
-        b.setMaxWidth(Double.MAX_VALUE);
-
-        VBox box = new VBox(4, h, b);
-        box.getStyleClass().add("glossary-card");
-        return box;
+        Platform.runLater(roomCodeInput::requestFocus);
     }
 
     private void openGlossario() {
         if (glossarioAction != null) {
             glossarioAction.run();
         } else {
-            UIAlert.mostrarAlerta(rootPane, "Glossário",
-                    "O painel de glossário será conectado na próxima etapa.");
+            UIAlert.mostrarAlerta(rootPane, "Glossário", "O painel de glossário não está disponível no momento.");
         }
     }
 
@@ -197,7 +128,7 @@ public class MenuInicialController {
     }
 
     private void joinGame() {
-        String roomCode = ipInput.getText().trim().toUpperCase(Locale.ROOT);
+        String roomCode = roomCodeInput.getText().trim().toUpperCase(Locale.ROOT);
         if (roomCode.isEmpty()) {
             showError("Digite o código da sala para continuar.");
             return;
@@ -222,7 +153,7 @@ public class MenuInicialController {
     }
 
     private void sairAplicacao() {
-        System.out.println("Saindo da aplicação...");
+        LOGGER.info("Saindo da aplicação...");
         Platform.exit();
     }
 }
