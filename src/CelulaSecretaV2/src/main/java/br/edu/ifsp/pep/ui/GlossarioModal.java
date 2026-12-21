@@ -12,34 +12,42 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-import java.net.URL;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Modal de glossário reutilizável (menu inicial e Fase 1) com abas de
- * organelas/estruturas e cartas, busca textual e filtros por categoria/reino.
+ * organelas/estruturas e cartas, busca textual e filtros via {@link FilterChipBar}.
  */
 public final class GlossarioModal {
 
     private static final String MODAL_ID = "glossarioModal";
-    private static final Map<String, Image> IMAGE_CACHE = new HashMap<>();
+    private static final GameAssetCache DEFAULT_ASSET_CACHE = new GameAssetCache();
 
     private GlossarioModal() {
     }
 
     public static void exibir(StackPane rootPane, GlossarioService glossarioService, List<Carta> cartas) {
+        exibir(rootPane, glossarioService, cartas, DEFAULT_ASSET_CACHE);
+    }
+
+    public static void exibir(StackPane rootPane,
+                              GlossarioService glossarioService,
+                              List<Carta> cartas,
+                              GameAssetCache assetCache) {
+        GameAssetCache assets = assetCache != null ? assetCache : DEFAULT_ASSET_CACHE;
+
         VBox card = new VBox(14);
         card.getStyleClass().add("modal-card");
         card.setMaxSize(960, 660);
@@ -55,13 +63,12 @@ public final class GlossarioModal {
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
         Tab tabOrganelas = new Tab("Organelas & Estruturas", buildOrganelasTab(glossarioService));
-        Tab tabCartas = new Tab("Cartas", buildCartasTab(glossarioService, cartas));
+        Tab tabCartas = new Tab("Cartas", buildCartasTab(glossarioService, cartas, assets));
         tabs.getTabs().addAll(tabOrganelas, tabCartas);
 
         Button btnFechar = new Button("Fechar");
-        btnFechar.getStyleClass().add("round-button");
+        btnFechar.getStyleClass().addAll("round-button", "btn-modal-wide");
         btnFechar.setDefaultButton(true);
-        btnFechar.setStyle("-fx-padding: 8 36 8 36;");
 
         card.getChildren().addAll(titulo, tabs, btnFechar);
 
@@ -74,7 +81,6 @@ public final class GlossarioModal {
         TextField searchField = new TextField();
         searchField.setPromptText("Buscar organela ou estrutura...");
 
-        FlowPane chips = new FlowPane(8, 8);
         VBox listBox = new VBox(10);
         listBox.setFillWidth(true);
 
@@ -83,13 +89,14 @@ public final class GlossarioModal {
         scroll.getStyleClass().add("modal-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        CategoriaEstrutura[] selected = {null};
+        AtomicReference<FilterChipBar<CategoriaEstrutura>> chipBarRef = new AtomicReference<>();
         Runnable refresh = () -> {
             listBox.getChildren().clear();
             String termo = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
-            List<OrganelaInfo> base = selected[0] == null
+            CategoriaEstrutura selected = chipBarRef.get().getSelected();
+            List<OrganelaInfo> base = selected == null
                     ? glossarioService.listarTodos()
-                    : glossarioService.listarPorCategoria(selected[0]);
+                    : glossarioService.listarPorCategoria(selected);
 
             List<OrganelaInfo> filtrados = base.stream()
                     .filter(info -> termo.isEmpty()
@@ -112,11 +119,10 @@ public final class GlossarioModal {
                 nome.setWrapText(true);
 
                 Label cat = new Label(info.categoria().getRotulo());
-                cat.setStyle("-fx-font-size: 12px; -fx-text-fill: #99b8b1; -fx-font-weight: bold;");
+                cat.getStyleClass().add("glossary-meta");
 
                 Label def = new Label(info.definicao());
-                def.getStyleClass().add("modal-subtitle");
-                def.setStyle("-fx-font-size: 14px;");
+                def.getStyleClass().add("modal-body-sm");
                 def.setWrapText(true);
                 def.setMaxWidth(Double.MAX_VALUE);
 
@@ -129,33 +135,22 @@ public final class GlossarioModal {
             }
         };
 
-        Button chipTodas = createFilterChip("Todas", true);
-        chips.getChildren().add(chipTodas);
-        chipTodas.setOnAction(e -> {
-            selected[0] = null;
-            updateChipSelection(chips, chipTodas);
-            refresh.run();
-        });
-
-        for (CategoriaEstrutura cat : CategoriaEstrutura.values()) {
-            Button chip = createFilterChip(cat.getRotulo(), false);
-            chip.setOnAction(e -> {
-                selected[0] = cat;
-                updateChipSelection(chips, chip);
-                refresh.run();
-            });
-            chips.getChildren().add(chip);
-        }
-
+        chipBarRef.set(new FilterChipBar<>(
+                "Todas",
+                Arrays.asList(CategoriaEstrutura.values()),
+                CategoriaEstrutura::getRotulo,
+                null,
+                cat -> refresh.run()
+        ));
         searchField.textProperty().addListener((obs, oldV, newV) -> refresh.run());
         refresh.run();
 
-        VBox container = new VBox(10, searchField, chips, scroll);
-        container.setStyle("-fx-padding: 12 4 4 4;");
+        VBox container = new VBox(10, searchField, chipBarRef.get().getNode(), scroll);
+        container.getStyleClass().add("glossary-tab-content");
         return container;
     }
 
-    private static VBox buildCartasTab(GlossarioService glossarioService, List<Carta> cartas) {
+    private static VBox buildCartasTab(GlossarioService glossarioService, List<Carta> cartas, GameAssetCache assetCache) {
         TextField searchField = new TextField();
         searchField.setPromptText("Buscar carta por nome, descrição ou função...");
 
@@ -166,7 +161,6 @@ public final class GlossarioModal {
             }
         }
 
-        FlowPane chips = new FlowPane(8, 8);
         Label reinoDescLabel = new Label("Todos os reinos representados no jogo.");
         reinoDescLabel.getStyleClass().add("chat-msg-system");
         reinoDescLabel.setWrapText(true);
@@ -179,19 +173,18 @@ public final class GlossarioModal {
         scroll.getStyleClass().add("modal-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        String[] selectedReino = {null};
+        AtomicReference<FilterChipBar<String>> chipBarRef = new AtomicReference<>();
         Runnable refresh = () -> {
             listBox.getChildren().clear();
             String termo = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
-            if (selectedReino[0] == null) {
-                reinoDescLabel.setText("Todos os reinos representados no jogo.");
-            } else {
-                reinoDescLabel.setText(selectedReino[0] + ": " + reinos.getOrDefault(selectedReino[0], ""));
-            }
+            String selectedReino = chipBarRef.get().getSelected();
+            reinoDescLabel.setText(selectedReino == null
+                    ? "Todos os reinos representados no jogo."
+                    : selectedReino + ": " + reinos.getOrDefault(selectedReino, ""));
 
             List<Carta> filtradas = cartas.stream()
-                    .filter(c -> selectedReino[0] == null
-                            || (c.reino() != null && selectedReino[0].equals(c.reino().nome())))
+                    .filter(c -> selectedReino == null
+                            || (c.reino() != null && selectedReino.equals(c.reino().nome())))
                     .filter(c -> termo.isEmpty()
                             || c.nome().toLowerCase(Locale.ROOT).contains(termo)
                             || (c.descricao() != null && c.descricao().toLowerCase(Locale.ROOT).contains(termo))
@@ -206,7 +199,7 @@ public final class GlossarioModal {
             }
 
             for (Carta carta : filtradas) {
-                ImageView thumb = new ImageView(loadImage("/images/carta_menor/" + carta.nomeImagem() + ".png"));
+                ImageView thumb = new ImageView(assetCache.getCartaMenor(carta.nomeImagem()));
                 thumb.setFitHeight(120);
                 thumb.setPreserveRatio(true);
 
@@ -216,18 +209,18 @@ public final class GlossarioModal {
 
                 String reinoNome = carta.reino() != null ? carta.reino().nome() : "—";
                 Label meta = new Label("Reino: " + reinoNome + "  •  " + formatarDificuldade(carta.nivelDificuldade()));
-                meta.setStyle("-fx-font-size: 12px; -fx-text-fill: #99b8b1; -fx-font-weight: bold;");
+                meta.getStyleClass().add("glossary-meta");
                 meta.setWrapText(true);
 
                 Label desc = new Label(carta.descricao() != null ? carta.descricao() : "");
-                desc.setStyle("-fx-font-size: 13px; -fx-text-fill: #e0e5e4;");
+                desc.getStyleClass().add("glossary-desc");
                 desc.setWrapText(true);
 
                 String funcoesTxt = (carta.funcoes() == null || carta.funcoes().isEmpty())
                         ? "—"
                         : String.join("; ", carta.funcoes());
                 Label funcoes = new Label("Funções: " + funcoesTxt);
-                funcoes.setStyle("-fx-font-size: 13px; -fx-text-fill: #cfe4df;");
+                funcoes.getStyleClass().add("glossary-functions");
                 funcoes.setWrapText(true);
 
                 List<OrganelaInfo> itensCarta = glossarioService.listarDaCarta(carta);
@@ -236,7 +229,7 @@ public final class GlossarioModal {
                         .reduce((a, b) -> a + ", " + b)
                         .orElse("—");
                 Label estruturas = new Label("Representado na carta: " + estruturasTxt);
-                estruturas.setStyle("-fx-font-size: 12px; -fx-text-fill: #b4cec8;");
+                estruturas.getStyleClass().add("glossary-structures");
                 estruturas.setWrapText(true);
 
                 VBox textoBox = new VBox(5, nome, meta, desc, funcoes, estruturas);
@@ -250,44 +243,19 @@ public final class GlossarioModal {
             }
         };
 
-        Button chipTodos = createFilterChip("Todos", true);
-        chips.getChildren().add(chipTodos);
-        chipTodos.setOnAction(e -> {
-            selectedReino[0] = null;
-            updateChipSelection(chips, chipTodos);
-            refresh.run();
-        });
-
-        for (String reinoNome : reinos.keySet()) {
-            Button chip = createFilterChip(reinoNome, false);
-            chip.setOnAction(e -> {
-                selectedReino[0] = reinoNome;
-                updateChipSelection(chips, chip);
-                refresh.run();
-            });
-            chips.getChildren().add(chip);
-        }
-
+        chipBarRef.set(new FilterChipBar<>(
+                "Todos",
+                new ArrayList<>(reinos.keySet()),
+                reino -> reino,
+                null,
+                reino -> refresh.run()
+        ));
         searchField.textProperty().addListener((obs, oldV, newV) -> refresh.run());
         refresh.run();
 
-        VBox container = new VBox(10, searchField, chips, reinoDescLabel, scroll);
-        container.setStyle("-fx-padding: 12 4 4 4;");
+        VBox container = new VBox(10, searchField, chipBarRef.get().getNode(), reinoDescLabel, scroll);
+        container.getStyleClass().add("glossary-tab-content");
         return container;
-    }
-
-    private static Button createFilterChip(String label, boolean selected) {
-        Button chip = new Button(label);
-        chip.getStyleClass().add("filter-chip");
-        if (selected) {
-            chip.getStyleClass().add("selected");
-        }
-        return chip;
-    }
-
-    private static void updateChipSelection(FlowPane chips, Button active) {
-        chips.getChildren().forEach(node -> node.getStyleClass().remove("selected"));
-        active.getStyleClass().add("selected");
     }
 
     private static String formatarDificuldade(int nivel) {
@@ -297,16 +265,5 @@ public final class GlossarioModal {
             case 3 -> "Nível 3 (Avançado)";
             default -> "Nível " + nivel;
         };
-    }
-
-    private static Image loadImage(String path) {
-        return IMAGE_CACHE.computeIfAbsent(path, p -> {
-            URL url = GlossarioModal.class.getResource(p);
-            if (url == null) {
-                System.err.println("Recurso de imagem ausente no glossário: " + p);
-                return null;
-            }
-            return new Image(url.toExternalForm());
-        });
     }
 }

@@ -1,6 +1,7 @@
 package br.edu.ifsp.pep.ui;
 
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -20,6 +21,13 @@ public class UIAlert {
 
     public static final String ALERT_OVERLAY_ID = "alertOverlay";
 
+    private static final double MODAL_VIEWPORT_MARGIN = 40.0;
+    private static final double MIN_CLAMP_DIMENSION = 120.0;
+    private static final double ALERT_MAX_WIDTH = 520.0;
+    private static final double ALERT_CONTENT_MAX_WIDTH = 450.0;
+    private static final double ALERT_CARD_SPACING = 20.0;
+    private static final double ALERT_CONTENT_SPACING = 12.0;
+
     public static StackPane mostrarModal(StackPane rootPane, String modalId, Region card, Runnable onEsc) {
         if (modalId != null) {
             fecharModal(rootPane, modalId);
@@ -35,17 +43,17 @@ public class UIAlert {
         double initialMaxW = card.getMaxWidth();
         double initialMaxH = card.getMaxHeight();
         Runnable clamp = () -> {
-            double availW = rootPane.getWidth() - 40;
-            double availH = rootPane.getHeight() - 40;
-            if (availW > 120) {
+            double availW = rootPane.getWidth() - MODAL_VIEWPORT_MARGIN;
+            double availH = rootPane.getHeight() - MODAL_VIEWPORT_MARGIN;
+            if (availW > MIN_CLAMP_DIMENSION) {
                 card.setMaxWidth(initialMaxW > 0 ? Math.min(initialMaxW, availW) : availW);
             }
-            if (availH > 120) {
+            if (availH > MIN_CLAMP_DIMENSION) {
                 card.setMaxHeight(initialMaxH > 0 ? Math.min(initialMaxH, availH) : availH);
             }
         };
         clamp.run();
-        javafx.beans.value.ChangeListener<Number> sizeListener = (obs, o, n) -> clamp.run();
+        ChangeListener<Number> sizeListener = (obs, o, n) -> clamp.run();
         rootPane.widthProperty().addListener(sizeListener);
         rootPane.heightProperty().addListener(sizeListener);
         backdrop.parentProperty().addListener((obs, oldParent, newParent) -> {
@@ -89,10 +97,10 @@ public class UIAlert {
     }
 
     public static void mostrarAlerta(StackPane rootPane, String titulo, String mensagem, Runnable onFechar) {
-        VBox alertCard = new VBox(20);
+        VBox alertCard = new VBox(ALERT_CARD_SPACING);
         alertCard.getStyleClass().add("modal-card");
         alertCard.setAlignment(Pos.CENTER);
-        alertCard.setMaxSize(520, Region.USE_PREF_SIZE);
+        alertCard.setMaxSize(ALERT_MAX_WIDTH, Region.USE_PREF_SIZE);
 
         Label tituloLabel = new Label(titulo);
         tituloLabel.getStyleClass().add("modal-title");
@@ -101,14 +109,13 @@ public class UIAlert {
         Label conteudoLabel = new Label(mensagem);
         conteudoLabel.getStyleClass().add("modal-subtitle");
         conteudoLabel.setWrapText(true);
-        conteudoLabel.setMaxWidth(450);
+        conteudoLabel.setMaxWidth(ALERT_CONTENT_MAX_WIDTH);
 
         Button btnFechar = new Button("OK");
-        btnFechar.getStyleClass().add("round-button");
+        btnFechar.getStyleClass().addAll("round-button", "btn-modal-wide");
         btnFechar.setDefaultButton(true);
-        btnFechar.setStyle("-fx-padding: 8 40 8 40;");
 
-        VBox conteudoBox = new VBox(12, tituloLabel, conteudoLabel);
+        VBox conteudoBox = new VBox(ALERT_CONTENT_SPACING, tituloLabel, conteudoLabel);
         conteudoBox.setAlignment(Pos.CENTER);
         alertCard.getChildren().addAll(conteudoBox, btnFechar);
 
