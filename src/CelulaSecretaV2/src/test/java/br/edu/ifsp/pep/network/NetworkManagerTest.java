@@ -77,6 +77,17 @@ class NetworkManagerTest {
         assertFalse(manager.isConnected());
     }
 
+    @Test
+    void implementsAutoCloseableAndDelegatesCloseToDisconnectAndShutdown() {
+        FakeTransport fake = new FakeTransport();
+        try (NetworkManager manager = new NetworkManager(fake, Runnable::run)) {
+            assertInstanceOf(AutoCloseable.class, manager);
+            manager.hostRoom();
+        }
+        assertNotNull(fake.disconnectedReason);
+        assertTrue(fake.closed);
+    }
+
     private static final class FakeTransport implements GameTransport {
         TransportListener listener;
         ConnectionState state = ConnectionState.DISCONNECTED;

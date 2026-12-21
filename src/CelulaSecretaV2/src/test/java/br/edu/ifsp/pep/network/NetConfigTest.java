@@ -1,5 +1,6 @@
 package br.edu.ifsp.pep.network;
 
+import br.edu.ifsp.pep.protocol.ProtocolConstants;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -10,11 +11,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class NetConfigTest {
 
     @Test
-    void defaultLocalIsLoopbackWs() {
+    void defaultLocalIsLoopbackWsAndUsesProtocolMaxBytes() {
         NetConfig cfg = NetConfig.defaultLocal();
         assertEquals(URI.create("ws://127.0.0.1:8080/ws"), cfg.relayUri());
         assertFalse(cfg.allowInsecureWs());
-        assertEquals(64 * 1024, cfg.maxFrameBytes());
+        assertEquals(ProtocolConstants.MAX_PAYLOAD_BYTES, cfg.maxFrameBytes());
     }
 
     @Test
@@ -24,11 +25,14 @@ class NetConfigTest {
     }
 
     @Test
-    void acceptsWsForLoopbackHosts() {
+    void acceptsWsForLoopbackHostsIncludingExpandedIpv6() {
         assertDoesNotThrow(() -> NetConfig.from("ws://localhost:8080/ws", false));
         assertDoesNotThrow(() -> NetConfig.from("ws://127.0.0.1:8080/ws", false));
         assertDoesNotThrow(() -> NetConfig.from("ws://127.10.20.30:8080/ws", false));
         assertDoesNotThrow(() -> NetConfig.from("ws://[::1]:8080/ws", false));
+        assertDoesNotThrow(() -> NetConfig.from("ws://[0:0:0:0:0:0:0:1]:8080/ws", false));
+        assertTrue(NetConfig.isLoopbackHost("[0:0:0:0:0:0:0:1]"));
+        assertTrue(NetConfig.isLoopbackHost("0:0:0:0:0:0:0:1"));
     }
 
     @Test
@@ -57,7 +61,7 @@ class NetConfigTest {
                 Duration.ofSeconds(15),
                 Duration.ofSeconds(15),
                 Duration.ofSeconds(45),
-                64 * 1024,
+                ProtocolConstants.MAX_PAYLOAD_BYTES,
                 Duration.ofSeconds(5)
         ));
         assertThrows(IllegalArgumentException.class, () -> new NetConfig(
@@ -70,6 +74,31 @@ class NetConfigTest {
                 0,
                 Duration.ofSeconds(5)
         ));
+    }
+
+    @Test
+    void systemPropertyOverridesEnvironmentVariable() {
+        NetConfig propWins = NetConfig.fromSources(
+                "wss://prop.exemplo.org/ws",
+                "wss://env.exemplo.org/ws",
+                "false",
+                "true"
+        );
+        assertEquals(URI.create("wss://prop.exemplo.org/ws"), propWins.relayUri());
+        assertFalse(propWins.allowInsecureWs());
+
+        NetConfig envFallback = NetConfig.fromSources(
+                null,
+                "ws://192.168.0.10:8080/ws",
+                null,
+                "true"
+        );
+        assertEquals(URI.create("ws://192.168.0.10:8080/ws"), envFallback.relayUri());
+        assertTrue(envFallback.allowInsecureWs());
+
+        NetConfig defaultFallback = NetConfig.fromSources("  ", "", null, null);
+        assertEquals(URI.create(NetConfig.DEFAULT_LOCAL_RELAY_URL), defaultFallback.relayUri());
+        assertFalse(defaultFallback.allowInsecureWs());
     }
 
     @Test
