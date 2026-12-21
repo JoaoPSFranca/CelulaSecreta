@@ -161,8 +161,8 @@ public final class GlossarioModal {
 
         Map<String, String> reinos = new LinkedHashMap<>();
         for (Carta carta : cartas) {
-            if (carta.getReino() != null) {
-                reinos.putIfAbsent(carta.getReino().getNome(), carta.getReino().getDescricao());
+            if (carta.reino() != null) {
+                reinos.putIfAbsent(carta.reino().nome(), carta.reino().descricao());
             }
         }
 
@@ -191,11 +191,11 @@ public final class GlossarioModal {
 
             List<Carta> filtradas = cartas.stream()
                     .filter(c -> selectedReino[0] == null
-                            || (c.getReino() != null && selectedReino[0].equals(c.getReino().getNome())))
+                            || (c.reino() != null && selectedReino[0].equals(c.reino().nome())))
                     .filter(c -> termo.isEmpty()
-                            || c.getNome().toLowerCase(Locale.ROOT).contains(termo)
-                            || (c.getDescricao() != null && c.getDescricao().toLowerCase(Locale.ROOT).contains(termo))
-                            || (c.getFuncoes() != null && c.getFuncoes().stream().anyMatch(f -> f.toLowerCase(Locale.ROOT).contains(termo))))
+                            || c.nome().toLowerCase(Locale.ROOT).contains(termo)
+                            || (c.descricao() != null && c.descricao().toLowerCase(Locale.ROOT).contains(termo))
+                            || (c.funcoes() != null && c.funcoes().stream().anyMatch(f -> f.toLowerCase(Locale.ROOT).contains(termo))))
                     .toList();
 
             if (filtradas.isEmpty()) {
@@ -206,26 +206,26 @@ public final class GlossarioModal {
             }
 
             for (Carta carta : filtradas) {
-                ImageView thumb = new ImageView(loadImage("/images/carta_menor/" + carta.getNomeImagem() + ".png"));
+                ImageView thumb = new ImageView(loadImage("/images/carta_menor/" + carta.nomeImagem() + ".png"));
                 thumb.setFitHeight(120);
                 thumb.setPreserveRatio(true);
 
-                Label nome = new Label(carta.getNome());
+                Label nome = new Label(carta.nome());
                 nome.getStyleClass().add("tutorial-section-title");
                 nome.setWrapText(true);
 
-                String reinoNome = carta.getReino() != null ? carta.getReino().getNome() : "—";
-                Label meta = new Label("Reino: " + reinoNome + "  •  " + formatarDificuldade(carta.getNivelDificuldade()));
+                String reinoNome = carta.reino() != null ? carta.reino().nome() : "—";
+                Label meta = new Label("Reino: " + reinoNome + "  •  " + formatarDificuldade(carta.nivelDificuldade()));
                 meta.setStyle("-fx-font-size: 12px; -fx-text-fill: #99b8b1; -fx-font-weight: bold;");
                 meta.setWrapText(true);
 
-                Label desc = new Label(carta.getDescricao() != null ? carta.getDescricao() : "");
+                Label desc = new Label(carta.descricao() != null ? carta.descricao() : "");
                 desc.setStyle("-fx-font-size: 13px; -fx-text-fill: #e0e5e4;");
                 desc.setWrapText(true);
 
-                String funcoesTxt = (carta.getFuncoes() == null || carta.getFuncoes().isEmpty())
+                String funcoesTxt = (carta.funcoes() == null || carta.funcoes().isEmpty())
                         ? "—"
-                        : String.join("; ", carta.getFuncoes());
+                        : String.join("; ", carta.funcoes());
                 Label funcoes = new Label("Funções: " + funcoesTxt);
                 funcoes.setStyle("-fx-font-size: 13px; -fx-text-fill: #cfe4df;");
                 funcoes.setWrapText(true);

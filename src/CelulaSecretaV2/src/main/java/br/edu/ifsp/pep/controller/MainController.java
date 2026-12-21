@@ -4,7 +4,6 @@ import br.edu.ifsp.pep.logic.GameManager;
 import br.edu.ifsp.pep.logic.Opponent;
 import br.edu.ifsp.pep.logic.OpponentAI;
 import br.edu.ifsp.pep.model.Carta;
-import br.edu.ifsp.pep.model.ChallengeItem;
 import br.edu.ifsp.pep.model.Equipe;
 import br.edu.ifsp.pep.model.Pergunta;
 import br.edu.ifsp.pep.model.Turno;
@@ -13,6 +12,9 @@ import br.edu.ifsp.pep.network.GameMode;
 import br.edu.ifsp.pep.network.GameSetup;
 import br.edu.ifsp.pep.network.NetworkManager;
 import br.edu.ifsp.pep.network.TransportListener;
+import br.edu.ifsp.pep.protocol.ChallengeItemData;
+import br.edu.ifsp.pep.protocol.ChallengeQuestion;
+import br.edu.ifsp.pep.protocol.ChallengeReviewItem;
 import br.edu.ifsp.pep.protocol.ErrorCode;
 import br.edu.ifsp.pep.protocol.NetEnvelope;
 import br.edu.ifsp.pep.protocol.NetPayload;
@@ -21,8 +23,6 @@ import br.edu.ifsp.pep.service.GlossarioService;
 import br.edu.ifsp.pep.ui.ClipboardUtils;
 import br.edu.ifsp.pep.ui.GlossarioModal;
 import br.edu.ifsp.pep.ui.UIManager;
-import br.edu.ifsp.pep.utills.ChallengeQuestion;
-import br.edu.ifsp.pep.utills.ChallengeReviewItem;
 import javafx.animation.AnimationTimer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -102,7 +102,7 @@ public class MainController {
     private boolean desafioCronometrado = true;
     private boolean challengeRequestEnviado = false;
     private List<ChallengeQuestion> questoesDesafio = List.of();
-    private List<ChallengeItem> itensOriginaisDesafio = List.of();
+    private List<ChallengeItemData> itensOriginaisDesafio = List.of();
     private List<String> desafioRespostasEscolhidas = new ArrayList<>();
     private int desafioIndexAtual;
     private long desafioStartNanos;
@@ -393,7 +393,7 @@ public class MainController {
     private void initializeGameUI() {
         setupInitialBoard();
         btnGlossario.setDisable(false);
-        uiManager.exibirCartaSecreta(gameManager.getSuaEquipe().getCartaSecreta());
+        uiManager.exibirCartaSecreta(gameManager.getSuaEquipe().cartaSecreta());
 
         if (gameMode == GameMode.SINGLE_PLAYER) {
             uiManager.updateUIForTurnState(gameManager.isMyTurn(), gameManager.isEsperandoRespostaDoJogador());
@@ -427,10 +427,8 @@ public class MainController {
                 aguardandoResultadoPalpite = false;
                 Carta cartaOponente = buscarCartaPorId(result.defenderSecretCartaId());
                 if (cartaOponente != null) {
-                    gameManager.getEquipeOponente().setCartaSecreta(cartaOponente);
-                    Equipe equipeParaExibir = new Equipe("Equipe Oponente");
-                    equipeParaExibir.setCartaSecreta(cartaOponente);
-                    encerrarFase1(result.acertou(), equipeParaExibir);
+                    gameManager.definirCartaSecretaOponente(cartaOponente);
+                    encerrarFase1(result.acertou(), new Equipe(cartaOponente));
                 } else {
                     encerrarFase1(result.acertou(), null);
                 }
@@ -478,17 +476,10 @@ public class MainController {
                 uiManager.fecharAguardando();
                 uiManager.fecharConviteDesafio();
                 uiManager.fecharPreparacaoDesafio();
-                List<ChallengeQuestion> publicas = setup.questoes().stream()
-                        .map(q -> new ChallengeQuestion(q.id(), q.pergunta(), q.opcoes(), q.topico(), q.dificuldade()))
-                        .toList();
-                iniciarDesafioComPerguntas(publicas, setup.cronometrado(), List.of());
+                iniciarDesafioComPerguntas(setup.questoes(), setup.cronometrado(), List.of());
             }
             case NetPayload.ChallengeOver over -> {
-                List<ChallengeReviewItem> revisao = over.revisao().stream()
-                        .map(r -> new ChallengeReviewItem(
-                                r.questionId(), r.pergunta(), r.alternativaMarcada(),
-                                r.respostaCorreta(), r.acertou(), r.explicacao()))
-                        .toList();
+                List<ChallengeReviewItem> revisao = over.revisao();
                 uiManager.exibirFimDesafio(
                         over.meuAcertos(),
                         revisao.isEmpty() ? questoesDesafio.size() : revisao.size(),
@@ -520,12 +511,12 @@ public class MainController {
         if (palpiteRecebido == null) {
             return;
         }
-        uiManager.addSystemMessage("Oponente palpitou: " + palpiteRecebido.getNome());
+        uiManager.addSystemMessage("Oponente palpitou: " + palpiteRecebido.nome());
         boolean oponenteAcertou = gameManager.verificarPalpite(palpiteRecebido, false);
 
-        Carta minhaCartaSecreta = gameManager.getSuaEquipe().getCartaSecreta();
+        Carta minhaCartaSecreta = gameManager.getSuaEquipe().cartaSecreta();
         sendGameSafely(
-                new NetPayload.GuessResult(oponenteAcertou, guessedCartaId, minhaCartaSecreta.getId(), guesserSecretCartaId),
+                new NetPayload.GuessResult(oponenteAcertou, guessedCartaId, minhaCartaSecreta.id(), guesserSecretCartaId),
                 null,
                 null,
                 "Não foi possível enviar o resultado do palpite."
@@ -535,9 +526,8 @@ public class MainController {
             Carta cartaAtacante = buscarCartaPorId(guesserSecretCartaId);
             Equipe equipeOponente = null;
             if (cartaAtacante != null) {
-                gameManager.getEquipeOponente().setCartaSecreta(cartaAtacante);
-                equipeOponente = new Equipe("Equipe Oponente");
-                equipeOponente.setCartaSecreta(cartaAtacante);
+                gameManager.definirCartaSecretaOponente(cartaAtacante);
+                equipeOponente = new Equipe(cartaAtacante);
             }
             encerrarFase1(false, equipeOponente);
         } else {
@@ -547,14 +537,14 @@ public class MainController {
 
     private Carta buscarCartaPorId(int id) {
         return gameManager.getTodasAsCartas().stream()
-                .filter(c -> c.getId() == id)
+                .filter(c -> c.id() == id)
                 .findFirst()
                 .orElse(null);
     }
 
     private Pergunta buscarPerguntaPorId(int id) {
         return gameManager.getBancoDePerguntas().stream()
-                .filter(p -> p.getId() == id)
+                .filter(p -> p.id() == id)
                 .findFirst()
                 .orElse(null);
     }
@@ -711,12 +701,12 @@ public class MainController {
         }
         aguardandoResultadoPalpite = true;
         uiManager.bloquearAcoesFase1();
-        Carta minhaCarta = gameManager.getSuaEquipe().getCartaSecreta();
+        Carta minhaCarta = gameManager.getSuaEquipe().cartaSecreta();
         sendGameSafely(
-                new NetPayload.GuessCard(palpite.getId(), minhaCarta.getId()),
+                new NetPayload.GuessCard(palpite.id(), minhaCarta.id()),
                 () -> {
                     uiManager.addSystemMessage("Palpite enviado! Aguardando resultado...");
-                    uiManager.addSystemMessage("Você palpitou: " + palpite.getNome());
+                    uiManager.addSystemMessage("Você palpitou: " + palpite.nome());
                 },
                 () -> {
                     aguardandoResultadoPalpite = false;
@@ -782,14 +772,14 @@ public class MainController {
                 gameManager.getBancoDePerguntas(),
                 perguntaSelecionada -> {
                     if (gameMode == GameMode.SINGLE_PLAYER) {
-                        uiManager.addChatMessage(perguntaSelecionada.getTexto(), true);
+                        uiManager.addChatMessage(perguntaSelecionada.texto(), true);
                         processarRespostaDoOponente(perguntaSelecionada);
                     } else {
                         uiManager.bloquearAcoesFase1();
                         sendGameSafely(
-                                new NetPayload.AskQuestion(perguntaSelecionada.getId(), perguntaSelecionada.getTexto()),
+                                new NetPayload.AskQuestion(perguntaSelecionada.id(), perguntaSelecionada.texto()),
                                 () -> {
-                                    uiManager.addChatMessage(perguntaSelecionada.getTexto(), true);
+                                    uiManager.addChatMessage(perguntaSelecionada.texto(), true);
                                     uiManager.addSystemMessage("Aguardando a resposta do oponente...");
                                     gameManager.setMyTurn(false);
                                     uiManager.updateUIForTurnState(false, false);
@@ -843,11 +833,11 @@ public class MainController {
 
             if (resultado.pergunta() != null) {
                 this.perguntaAtualDoOponente = resultado.pergunta();
-                uiManager.addChatMessage(resultado.pergunta().getTexto(), false);
+                uiManager.addChatMessage(resultado.pergunta().texto(), false);
                 uiManager.updateUIForTurnState(gameManager.isMyTurn(), true);
             } else if (resultado.palpite() != null) {
                 GameManager.PalpiteOponente palpite = resultado.palpite();
-                uiManager.addChatMessage("Meu palpite é... " + palpite.carta().getNome() + "!", false);
+                uiManager.addChatMessage("Meu palpite é... " + palpite.carta().nome() + "!", false);
                 schedulePause(Duration.seconds(1.8), () -> {
                     boolean jogadorVenceu = !palpite.acertou();
                     encerrarFase1(jogadorVenceu, gameManager.getEquipeOponente());
@@ -882,9 +872,9 @@ public class MainController {
                 TOTAL_QUESTOES_DESAFIO,
                 (cronometrado, dificuldadeMax) -> {
                     if (isSolo) {
-                        List<ChallengeItem> sorteados = challengeService.obterDesafiosAleatorios(
+                        List<ChallengeItemData> sorteados = challengeService.obterDesafiosAleatorios(
                                 TOTAL_QUESTOES_DESAFIO, dificuldadeMax);
-                        List<ChallengeQuestion> publicas = sorteados.stream().map(ChallengeQuestion::from).toList();
+                        List<ChallengeQuestion> publicas = sorteados.stream().map(ChallengeQuestion::fromItem).toList();
                         iniciarDesafioComPerguntas(publicas, cronometrado, sorteados);
                     } else {
                         this.challengeRequestEnviado = true;
@@ -926,7 +916,7 @@ public class MainController {
 
     private void iniciarDesafioComPerguntas(List<ChallengeQuestion> perguntas,
                                             boolean cronometrado,
-                                            List<ChallengeItem> itensLocais) {
+                                            List<ChallengeItemData> itensLocais) {
         this.questoesDesafio = List.copyOf(perguntas);
         this.itensOriginaisDesafio = itensLocais.isEmpty() ? List.of() : List.copyOf(itensLocais);
         this.desafioCronometrado = cronometrado;

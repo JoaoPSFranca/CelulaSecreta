@@ -1,15 +1,11 @@
 package br.edu.ifsp.pep.model;
 
-import java.io.Serializable;
-
 public record OrganelaInfo(
         String token,
         String nome,
         String definicao,
         CategoriaEstrutura categoria
-) implements Serializable {
-    private static final long serialVersionUID = 1L;
-
+) {
     public enum CategoriaEstrutura {
         ENVOLTORIO_CITOPLASMA("Envoltórios e Citoplasma"),
         ORGANELA("Organelas"),

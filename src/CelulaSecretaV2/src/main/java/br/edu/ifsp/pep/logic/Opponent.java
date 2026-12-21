@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface Opponent {
 
-    AcaoOponente decidirAcao(List<Pergunta> perguntasDisponiveis, List<Carta> cartasPossiveis);
+    AcaoOponente escolherProximaAcao(List<Pergunta> perguntasDisponiveis);
 
     void processarRespostaDoJogador(Pergunta pergunta, boolean resposta);
 

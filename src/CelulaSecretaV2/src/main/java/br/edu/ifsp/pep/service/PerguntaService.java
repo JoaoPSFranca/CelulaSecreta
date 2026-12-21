@@ -15,20 +15,20 @@ public class PerguntaService {
     }
 
     private static boolean possuiToken(Carta carta, String tokenEsperado) {
-        if (carta == null || carta.getOrganelas() == null) {
+        if (carta == null || carta.organelas() == null) {
             return false;
         }
         String alvo = normalizar(tokenEsperado);
-        return carta.getOrganelas().stream().anyMatch(o -> normalizar(o).equals(alvo));
+        return carta.organelas().stream().anyMatch(o -> normalizar(o).equals(alvo));
     }
 
     private static boolean possuiAlgumToken(Carta carta, String... tokensEsperados) {
-        if (carta == null || carta.getOrganelas() == null) {
+        if (carta == null || carta.organelas() == null) {
             return false;
         }
         for (String token : tokensEsperados) {
             String alvo = normalizar(token);
-            if (carta.getOrganelas().stream().anyMatch(o -> normalizar(o).equals(alvo))) {
+            if (carta.organelas().stream().anyMatch(o -> normalizar(o).equals(alvo))) {
                 return true;
             }
         }
@@ -36,18 +36,18 @@ public class PerguntaService {
     }
 
     private static boolean possuiPropriedade(Carta carta, String propriedade) {
-        if (carta == null || carta.getPropriedades() == null) {
+        if (carta == null || carta.propriedades() == null) {
             return false;
         }
         String alvo = normalizar(propriedade);
-        return carta.getPropriedades().stream().anyMatch(p -> normalizar(p).equals(alvo));
+        return carta.propriedades().stream().anyMatch(p -> normalizar(p).equals(alvo));
     }
 
     private static boolean pertenceAoReino(Carta carta, String reino) {
-        if (carta == null || carta.getReino() == null) {
+        if (carta == null || carta.reino() == null) {
             return false;
         }
-        return normalizar(carta.getReino().getNome()).equals(normalizar(reino));
+        return normalizar(carta.reino().nome()).equals(normalizar(reino));
     }
 
     public List<Pergunta> carregarPerguntas() {

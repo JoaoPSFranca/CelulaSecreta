@@ -1,23 +1,13 @@
 package br.edu.ifsp.pep.model;
 
-import java.io.Serializable;
+import java.util.Objects;
 
-public class Reino implements Serializable {
-    private int id;
-    private String nome;
-    private String descricao;
-
-    public Reino(int id, String nome, String descricao) {
-        this.id = id;
-        this.nome = nome;
-        this.descricao = descricao;
+public record Reino(int id, String nome, String descricao) {
+    public Reino {
+        if (id <= 0) {
+            throw new IllegalArgumentException("O id do reino deve ser positivo.");
+        }
+        Objects.requireNonNull(nome, "nome não pode ser nulo.");
+        Objects.requireNonNull(descricao, "descricao não pode ser nula.");
     }
-
-    // Getters e Setters
-    public int getId() { return id; }
-    public void setId(int id) { this.id = id; }
-    public String getNome() { return nome; }
-    public void setNome(String nome) { this.nome = nome; }
-    public String getDescricao() { return descricao; }
-    public void setDescricao(String descricao) { this.descricao = descricao; }
 }

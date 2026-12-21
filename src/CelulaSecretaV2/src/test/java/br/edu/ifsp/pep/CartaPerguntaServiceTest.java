@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,20 +27,20 @@ class CartaPerguntaServiceTest {
     @Test
     void cartasDevemTerIdsUnicos1A20EFlagCelulaTrue() {
         assertEquals(20, cartas.size());
-        List<Integer> idsOrdenados = cartas.stream().map(Carta::getId).sorted().toList();
+        List<Integer> idsOrdenados = cartas.stream().map(Carta::id).sorted().toList();
         assertEquals(IntStream.rangeClosed(1, 20).boxed().toList(), idsOrdenados);
-        assertTrue(cartas.stream().allMatch(Carta::isCelula), "Todas as 20 cartas são células/organismos (celula=true).");
+        assertTrue(cartas.stream().allMatch(Carta::celula), "Todas as 20 cartas são células/organismos (celula=true).");
     }
 
     @Test
     void perguntasDevemTerIdsUnicos1A39ECategoriaNaoNula() {
         assertEquals(39, perguntas.size());
-        List<Integer> idsOrdenados = perguntas.stream().map(Pergunta::getId).sorted().toList();
+        List<Integer> idsOrdenados = perguntas.stream().map(Pergunta::id).sorted().toList();
         assertEquals(IntStream.rangeClosed(1, 39).boxed().toList(), idsOrdenados);
         for (Pergunta p : perguntas) {
-            assertNotNull(p.getCategoria(), "Categoria nula na pergunta " + p.getId());
-            assertNotNull(p.getTexto());
-            assertTrue(!p.getTexto().isBlank(), "Texto vazio na pergunta " + p.getId());
+            assertNotNull(p.categoria(), "Categoria nula na pergunta " + p.id());
+            assertNotNull(p.texto());
+            assertTrue(!p.texto().isBlank(), "Texto vazio na pergunta " + p.id());
         }
     }
 
@@ -48,7 +49,7 @@ class CartaPerguntaServiceTest {
         for (Pergunta p : perguntas) {
             long matches = cartas.stream().filter(p::testar).count();
             assertTrue(matches > 0 && matches < cartas.size(),
-                    "Pergunta P" + p.getId() + " (" + p.getTexto() + ") casou com " + matches + "/" + cartas.size() + " cartas.");
+                    "Pergunta P" + p.id() + " (" + p.texto() + ") casou com " + matches + "/" + cartas.size() + " cartas.");
         }
     }
 
@@ -59,9 +60,9 @@ class CartaPerguntaServiceTest {
             String assinatura = perguntas.stream()
                     .map(p -> p.testar(c) ? "1" : "0")
                     .collect(Collectors.joining());
-            String existente = assinaturaParaCarta.put(assinatura, c.getNome());
+            String existente = assinaturaParaCarta.put(assinatura, c.nome());
             assertEquals(null, existente,
-                    "Colisão de assinatura booleana entre " + existente + " e " + c.getNome());
+                    "Colisão de assinatura booleana entre " + existente + " e " + c.nome());
         }
         assertEquals(cartas.size(), assinaturaParaCarta.size());
     }
@@ -82,19 +83,19 @@ class CartaPerguntaServiceTest {
         );
         for (Map.Entry<Integer, Long> e : esperados.entrySet()) {
             Pergunta p = perguntas.stream()
-                    .filter(item -> item.getId() == e.getKey())
+                    .filter(item -> item.id() == e.getKey())
                     .findFirst()
                     .orElseThrow();
             long count = cartas.stream().filter(p::testar).count();
-            assertEquals(e.getValue(), count, "Contagem inesperada para P" + e.getKey() + ": " + p.getTexto());
+            assertEquals(e.getValue(), count, "Contagem inesperada para P" + e.getKey() + ": " + p.texto());
         }
     }
 
     @Test
     void equalsEHashCodeDevemBasearSeNoId() {
         Carta c1 = cartas.get(0);
-        Carta c1Clone = new Carta(c1.getId(), "Outro Nome", "OutraImg", "Outra desc",
-                true, 2, c1.getReino(), List.of(), List.of(), List.of());
+        Carta c1Clone = new Carta(c1.id(), "Outro Nome", "OutraImg", "Outra desc",
+                true, 2, c1.reino(), List.of(), List.of(), List.of());
         Carta c2 = cartas.get(1);
 
         assertEquals(c1, c1Clone);
@@ -103,12 +104,12 @@ class CartaPerguntaServiceTest {
         assertNotEquals(c1, null);
 
         Pergunta p1 = perguntas.get(0);
-        Pergunta p1Clone = new Pergunta(p1.getId(), "Outro texto", c -> false);
+        Pergunta p1Clone = new Pergunta(p1.id(), "Outro texto", c -> false);
         Pergunta p2 = perguntas.get(1);
 
         assertEquals(p1, p1Clone);
         assertEquals(p1.hashCode(), p1Clone.hashCode());
-        assertEquals(Pergunta.CategoriaPergunta.ESTRUTURAS_GERAIS, p1Clone.getCategoria());
+        assertEquals(Pergunta.CategoriaPergunta.ESTRUTURAS_GERAIS, p1Clone.categoria());
         assertNotEquals(p1, p2);
         assertNotEquals(p1, null);
         assertEquals(1, new HashSet<>(List.of(p1, p1Clone)).size());
@@ -116,7 +117,7 @@ class CartaPerguntaServiceTest {
 
     @Test
     void matchingDeTokensDeveSerExatoENormalizadoSemSubstringAmbigua() {
-        var reino = cartas.get(0).getReino();
+        var reino = cartas.get(0).reino();
         Carta soNucleolo = new Carta(901, "Ficticia1", "Img", "Desc", true, 1, reino,
                 List.of(), List.of(), List.of("nucleolo"));
         Carta tokenFalso = new Carta(902, "Ficticia2", "Img", "Desc", true, 1, reino,
@@ -124,21 +125,21 @@ class CartaPerguntaServiceTest {
         Carta normalizada = new Carta(903, "Ficticia3", "Img", "Desc", true, 1, reino,
                 List.of(" eucarionte "), List.of(), List.of("  MITOCONDRIA "));
 
-        Pergunta p1 = perguntas.stream().filter(p -> p.getId() == 1).findFirst().orElseThrow();
-        Pergunta p6 = perguntas.stream().filter(p -> p.getId() == 6).findFirst().orElseThrow();
-        Pergunta p7 = perguntas.stream().filter(p -> p.getId() == 7).findFirst().orElseThrow();
-        Pergunta p12 = perguntas.stream().filter(p -> p.getId() == 12).findFirst().orElseThrow();
-        Pergunta p13 = perguntas.stream().filter(p -> p.getId() == 13).findFirst().orElseThrow();
-        Pergunta p16 = perguntas.stream().filter(p -> p.getId() == 16).findFirst().orElseThrow();
-        Pergunta p30 = perguntas.stream().filter(p -> p.getId() == 30).findFirst().orElseThrow();
+        Pergunta p1 = perguntas.stream().filter(p -> p.id() == 1).findFirst().orElseThrow();
+        Pergunta p6 = perguntas.stream().filter(p -> p.id() == 6).findFirst().orElseThrow();
+        Pergunta p7 = perguntas.stream().filter(p -> p.id() == 7).findFirst().orElseThrow();
+        Pergunta p12 = perguntas.stream().filter(p -> p.id() == 12).findFirst().orElseThrow();
+        Pergunta p13 = perguntas.stream().filter(p -> p.id() == 13).findFirst().orElseThrow();
+        Pergunta p16 = perguntas.stream().filter(p -> p.id() == 16).findFirst().orElseThrow();
+        Pergunta p30 = perguntas.stream().filter(p -> p.id() == 30).findFirst().orElseThrow();
 
         assertTrue(p16.testar(soNucleolo));
-        assertTrue(!p6.testar(soNucleolo), "nucleolo não deve casar por substring com a pergunta de núcleo (P6).");
+        assertFalse(p6.testar(soNucleolo), "nucleolo não deve casar por substring com a pergunta de núcleo (P6).");
 
-        assertTrue(!p6.testar(tokenFalso), "nucleo_falso não deve casar por substring com P6.");
-        assertTrue(!p30.testar(tokenFalso), "nucleo_falso não deve casar por substring com P30.");
-        assertTrue(!p12.testar(tokenFalso), "reticulo_falso não deve casar por substring com P12.");
-        assertTrue(!p13.testar(tokenFalso), "vacuolo_estranho não deve casar por substring com P13.");
+        assertFalse(p6.testar(tokenFalso), "nucleo_falso não deve casar por substring com P6.");
+        assertFalse(p30.testar(tokenFalso), "nucleo_falso não deve casar por substring com P30.");
+        assertFalse(p12.testar(tokenFalso), "reticulo_falso não deve casar por substring com P12.");
+        assertFalse(p13.testar(tokenFalso), "vacuolo_estranho não deve casar por substring com P13.");
 
         assertTrue(p1.testar(normalizada), "Propriedade deve ignorar espaços e maiúsculas.");
         assertTrue(p7.testar(normalizada), "Token de organela deve ignorar espaços e maiúsculas.");

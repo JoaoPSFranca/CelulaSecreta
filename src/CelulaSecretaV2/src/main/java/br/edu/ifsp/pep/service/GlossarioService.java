@@ -255,11 +255,11 @@ public class GlossarioService {
     }
 
     public List<OrganelaInfo> listarDaCarta(Carta carta) {
-        if (carta == null || carta.getOrganelas() == null) {
+        if (carta == null || carta.organelas() == null) {
             return List.of();
         }
         List<OrganelaInfo> resultado = new ArrayList<>();
-        for (String token : carta.getOrganelas()) {
+        for (String token : carta.organelas()) {
             buscarPorToken(token).ifPresent(resultado::add);
         }
         return resultado;

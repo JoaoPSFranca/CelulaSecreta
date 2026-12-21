@@ -1,14 +1,9 @@
 package br.edu.ifsp.pep.model;
 
-public class Equipe {
-    private String nome;
-    private Carta cartaSecreta;
+import java.util.Objects;
 
-    public Equipe(String nome) {
-        this.nome = nome;
+public record Equipe(Carta cartaSecreta) {
+    public Equipe {
+        Objects.requireNonNull(cartaSecreta, "cartaSecreta não pode ser nula.");
     }
-
-    // Getters e Setters
-    public void setCartaSecreta(Carta carta) { this.cartaSecreta = carta; }
-    public Carta getCartaSecreta() { return cartaSecreta; }
 }

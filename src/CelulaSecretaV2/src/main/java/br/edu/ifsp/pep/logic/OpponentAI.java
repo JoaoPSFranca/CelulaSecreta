@@ -26,7 +26,7 @@ public class OpponentAI implements Opponent {
      * Retorna {@code null} quando não há mais cartas candidatas (ex.: respostas inconsistentes do jogador).
      */
     @Override
-    public AcaoOponente decidirAcao(List<Pergunta> perguntasDisponiveis, List<Carta> cartasAtivasNoTabuleiro) {
+    public AcaoOponente escolherProximaAcao(List<Pergunta> perguntasDisponiveis) {
         if (this.cartasCandidatas == null || this.cartasCandidatas.isEmpty()) {
             return null;
         }

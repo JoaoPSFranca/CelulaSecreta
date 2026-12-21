@@ -24,7 +24,7 @@ class GlossarioServiceTest {
     void deveCobrirExatamenteTodosOsTokensDeCartaService() {
         Set<String> tokensCartas = new TreeSet<>();
         for (Carta c : cartas) {
-            tokensCartas.addAll(c.getOrganelas());
+            tokensCartas.addAll(c.organelas());
         }
         Set<String> tokensGlossario = new TreeSet<>();
         for (OrganelaInfo info : glossarioService.listarTodos()) {
@@ -54,8 +54,8 @@ class GlossarioServiceTest {
         List<OrganelaInfo> sinonimo = glossarioService.buscar("sinônimo");
         assertEquals(2, sinonimo.size());
 
-        Carta celulaBeta = cartas.stream().filter(c -> c.getId() == 3).findFirst().orElseThrow();
-        assertEquals(celulaBeta.getOrganelas().size(), glossarioService.listarDaCarta(celulaBeta).size());
+        Carta celulaBeta = cartas.stream().filter(c -> c.id() == 3).findFirst().orElseThrow();
+        assertEquals(celulaBeta.organelas().size(), glossarioService.listarDaCarta(celulaBeta).size());
         assertTrue(glossarioService.listarDaCarta(null).isEmpty());
     }
 }

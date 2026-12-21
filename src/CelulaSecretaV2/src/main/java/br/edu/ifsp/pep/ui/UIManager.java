@@ -4,8 +4,8 @@ import br.edu.ifsp.pep.model.Carta;
 import br.edu.ifsp.pep.model.Equipe;
 import br.edu.ifsp.pep.model.Pergunta;
 import br.edu.ifsp.pep.model.Pergunta.CategoriaPergunta;
-import br.edu.ifsp.pep.utills.ChallengeQuestion;
-import br.edu.ifsp.pep.utills.ChallengeReviewItem;
+import br.edu.ifsp.pep.protocol.ChallengeQuestion;
+import br.edu.ifsp.pep.protocol.ChallengeReviewItem;
 import javafx.animation.Interpolator;
 import javafx.animation.RotateTransition;
 import javafx.application.Platform;
@@ -128,7 +128,7 @@ public class UIManager {
     }
 
     public ImageView criarCardImageView(Carta carta) {
-        ImageView view = new ImageView(loadImage("/images/carta_menor/" + carta.getNomeImagem() + ".png"));
+        ImageView view = new ImageView(loadImage("/images/carta_menor/" + carta.nomeImagem() + ".png"));
         view.setFitWidth(CARD_FIT_WIDTH);
         view.setFitHeight(CARD_FIT_HEIGHT);
         view.setPreserveRatio(true);
@@ -136,7 +136,7 @@ public class UIManager {
     }
 
     public void exibirCartaSecreta(Carta carta) {
-        String path = "/images/carta_sorteada/" + carta.getNomeImagem() + ".png";
+        String path = "/images/carta_sorteada/" + carta.nomeImagem() + ".png";
         suaCartaImage.setImage(loadImage(path));
     }
 
@@ -195,7 +195,7 @@ public class UIManager {
             if (paraVerso) {
                 newGraphic = new ImageView(imagemVerso);
             } else {
-                String imagePath = "/images/carta_menor/" + cartaInfo.getNomeImagem() + ".png";
+                String imagePath = "/images/carta_menor/" + cartaInfo.nomeImagem() + ".png";
                 newGraphic = new ImageView(loadImage(imagePath));
             }
             newGraphic.setFitWidth(CARD_FIT_WIDTH);
@@ -247,8 +247,8 @@ public class UIManager {
         Runnable applyFilter = () -> {
             String termo = buscaInput.getText() == null ? "" : buscaInput.getText().trim().toLowerCase(Locale.ROOT);
             filtered.setPredicate(p -> {
-                boolean matchCat = catSelecionada[0] == null || p.getCategoria() == catSelecionada[0];
-                boolean matchTxt = termo.isEmpty() || p.getTexto().toLowerCase(Locale.ROOT).contains(termo);
+                boolean matchCat = catSelecionada[0] == null || p.categoria() == catSelecionada[0];
+                boolean matchTxt = termo.isEmpty() || p.texto().toLowerCase(Locale.ROOT).contains(termo);
                 return matchCat && matchTxt;
             });
         };
@@ -283,7 +283,7 @@ public class UIManager {
                     if (empty || item == null) {
                         setText(null);
                     } else {
-                        setText(item.getTexto());
+                        setText(item.texto());
                     }
                 }
             };
@@ -406,11 +406,11 @@ public class UIManager {
 
         fimDeJogoPane.getChildren().add(titulo);
 
-        if (!vitoria && oponente != null && oponente.getCartaSecreta() != null) {
+        if (!vitoria && oponente != null && oponente.cartaSecreta() != null) {
             Label info = new Label("A carta secreta era:");
             info.getStyleClass().add("modal-subtitle");
 
-            String path = "/images/carta_maior/" + oponente.getCartaSecreta().getNomeImagem() + ".png";
+            String path = "/images/carta_maior/" + oponente.cartaSecreta().nomeImagem() + ".png";
             ImageView cartaCorretaView = new ImageView(loadImage(path));
             cartaCorretaView.setFitHeight(200);
             cartaCorretaView.setPreserveRatio(true);
@@ -439,22 +439,6 @@ public class UIManager {
             onExitAction.run();
         });
         Platform.runLater(btnJogarDesafio::requestFocus);
-    }
-
-    public void exibirPreparacaoDesafio(boolean podeEscolherCronometro,
-                                        boolean cronometroPadrao,
-                                        int totalQuestoes,
-                                        Consumer<Boolean> onComecar,
-                                        Runnable onVoltar) {
-        exibirPreparacaoDesafio(
-                podeEscolherCronometro,
-                cronometroPadrao,
-                false,
-                3,
-                totalQuestoes,
-                (cronometrado, ignoredDiff) -> onComecar.accept(cronometrado),
-                onVoltar
-        );
     }
 
     public void exibirPreparacaoDesafio(boolean podeEscolherCronometro,
@@ -566,7 +550,7 @@ public class UIManager {
 
     public void exibirZoom(Button cartaButton, int row) {
         Carta cartaDoBotao = (Carta) cartaButton.getUserData();
-        String imagemMaiorPath = "/images/carta_maior/" + cartaDoBotao.getNomeImagem() + ".png";
+        String imagemMaiorPath = "/images/carta_maior/" + cartaDoBotao.nomeImagem() + ".png";
         zoomCartaImageView.setImage(loadImage(imagemMaiorPath));
 
         zoomContainer.autosize();

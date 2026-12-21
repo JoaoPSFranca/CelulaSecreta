@@ -43,7 +43,7 @@ class AssetIntegrityTest {
         Path imagesDir = resolveImagesDir();
         List<Carta> cartas = new CartaService().carregarCartas();
         Set<String> expectedFiles = cartas.stream()
-                .map(c -> c.getNomeImagem() + ".png")
+                .map(c -> c.nomeImagem() + ".png")
                 .collect(Collectors.toCollection(TreeSet::new));
 
         assertEquals(cartas.size(), expectedFiles.size(), "Nomes de imagem duplicados em CartaService.");

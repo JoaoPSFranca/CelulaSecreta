@@ -1,9 +1,9 @@
 package br.edu.ifsp.pep.docs;
 
 import br.edu.ifsp.pep.model.Carta;
-import br.edu.ifsp.pep.model.ChallengeItem;
 import br.edu.ifsp.pep.model.OrganelaInfo;
 import br.edu.ifsp.pep.model.Pergunta;
+import br.edu.ifsp.pep.protocol.ChallengeItemData;
 import br.edu.ifsp.pep.service.CartaService;
 import br.edu.ifsp.pep.service.ChallengeService;
 import br.edu.ifsp.pep.service.GlossarioService;
@@ -39,7 +39,7 @@ public class GameDocsGenerator {
 
         List<Carta> cartas = new CartaService().carregarCartas();
         List<Pergunta> perguntas = new PerguntaService().carregarPerguntas();
-        List<ChallengeItem> desafios = new ChallengeService().carregarDesafios();
+        List<ChallengeItemData> desafios = new ChallengeService().carregarDesafios();
         GlossarioService glossarioService = new GlossarioService();
 
         Files.writeString(outputDir.resolve("CATALOGO_CARTAS.md"),
@@ -97,8 +97,8 @@ public class GameDocsGenerator {
         Map<Integer, Long> porDificuldade = new TreeMap<>();
         int pngsOk = 0;
         for (Carta c : cartas) {
-            porReino.merge(c.getReino().getNome(), 1L, Long::sum);
-            porDificuldade.merge(c.getNivelDificuldade(), 1L, Long::sum);
+            porReino.merge(c.reino().nome(), 1L, Long::sum);
+            porDificuldade.merge(c.nivelDificuldade(), 1L, Long::sum);
         }
 
         StringBuilder sb = new StringBuilder();
@@ -119,20 +119,20 @@ public class GameDocsGenerator {
         sb.append("| ID | Nome | Reino | Dif. | Descrição | Funções | Tokens (`organelas`) | PNG | Status PNGs |\n");
         sb.append("|---:|---|---|---:|---|---|---|---|---|\n");
         for (Carta c : cartas) {
-            String arquivo = c.getNomeImagem() + ".png";
+            String arquivo = c.nomeImagem() + ".png";
             boolean okTodas = PASTAS_CARTAS.stream()
                     .allMatch(p -> arquivosPorPasta.get(p).contains(arquivo));
             if (okTodas) {
                 pngsOk++;
             }
             String status = okTodas ? "OK (3/3)" : "FALTANTE";
-            sb.append("| ").append(c.getId())
-                    .append(" | ").append(escapeCell(c.getNome()))
-                    .append(" | ").append(escapeCell(c.getReino().getNome()))
-                    .append(" | ").append(c.getNivelDificuldade())
-                    .append(" | ").append(escapeCell(c.getDescricao()))
-                    .append(" | ").append(escapeCell(String.join("; ", c.getFuncoes())))
-                    .append(" | `").append(String.join("`, `", c.getOrganelas())).append("`")
+            sb.append("| ").append(c.id())
+                    .append(" | ").append(escapeCell(c.nome()))
+                    .append(" | ").append(escapeCell(c.reino().nome()))
+                    .append(" | ").append(c.nivelDificuldade())
+                    .append(" | ").append(escapeCell(c.descricao()))
+                    .append(" | ").append(escapeCell(String.join("; ", c.funcoes())))
+                    .append(" | `").append(String.join("`, `", c.organelas())).append("`")
                     .append(" | `").append(arquivo).append("`")
                     .append(" | ").append(status)
                     .append(" |\n");
@@ -146,7 +146,7 @@ public class GameDocsGenerator {
     private static String gerarCatalogoPerguntas(List<Pergunta> perguntas, List<Carta> cartas) {
         Map<Pergunta.CategoriaPergunta, Long> porCategoria = new LinkedHashMap<>();
         for (Pergunta p : perguntas) {
-            porCategoria.merge(p.getCategoria(), 1L, Long::sum);
+            porCategoria.merge(p.categoria(), 1L, Long::sum);
         }
 
         StringBuilder sb = new StringBuilder();
@@ -164,14 +164,14 @@ public class GameDocsGenerator {
         for (Pergunta p : perguntas) {
             List<String> casam = cartas.stream()
                     .filter(p::testar)
-                    .map(Carta::getNome)
+                    .map(Carta::nome)
                     .toList();
             int nTrue = casam.size();
             int nFalse = cartas.size() - nTrue;
             String alerta = (nTrue == 0 || nTrue == cartas.size()) ? "REVISAR" : "OK";
-            sb.append("| ").append(p.getId())
-                    .append(" | `").append(p.getCategoria().name()).append("`")
-                    .append(" | ").append(escapeCell(p.getTexto()))
+            sb.append("| ").append(p.id())
+                    .append(" | `").append(p.categoria().name()).append("`")
+                    .append(" | ").append(escapeCell(p.texto()))
                     .append(" | ").append(nTrue)
                     .append(" | ").append(nFalse)
                     .append(" | ").append(alerta)
@@ -181,11 +181,11 @@ public class GameDocsGenerator {
         return sb.toString();
     }
 
-    private static String gerarCatalogoDesafios(List<ChallengeItem> desafios) {
+    private static String gerarCatalogoDesafios(List<ChallengeItemData> desafios) {
         Map<Integer, Long> porDificuldade = new TreeMap<>();
         Map<String, Long> porTopico = new TreeMap<>();
         int[] posicaoCorreta = new int[4];
-        for (ChallengeItem item : desafios) {
+        for (ChallengeItemData item : desafios) {
             porDificuldade.merge(item.dificuldade(), 1L, Long::sum);
             porTopico.merge(item.topico(), 1L, Long::sum);
             int idx = item.opcoes().indexOf(item.respostaCorreta());
@@ -217,7 +217,7 @@ public class GameDocsGenerator {
                 .append(" *(em tempo de execução, `obterDesafiosAleatorios` embaralha as 4 opções)*\n\n");
 
         sb.append("## Questões\n\n");
-        for (ChallengeItem item : desafios) {
+        for (ChallengeItemData item : desafios) {
             sb.append("### #").append(item.id()).append(" — ").append(item.topico())
                     .append(" (Nível ").append(item.dificuldade()).append(")\n\n");
             sb.append(item.pergunta()).append("\n\n");
@@ -242,7 +242,7 @@ public class GameDocsGenerator {
 
         Set<String> tokensCartas = new TreeSet<>();
         for (Carta c : cartas) {
-            tokensCartas.addAll(c.getOrganelas());
+            tokensCartas.addAll(c.organelas());
         }
         long cobertos = tokensCartas.stream()
                 .filter(t -> glossarioService.buscarPorToken(t).isPresent())

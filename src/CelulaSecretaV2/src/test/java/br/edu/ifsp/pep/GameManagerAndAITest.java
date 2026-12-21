@@ -33,6 +33,7 @@ class GameManagerAndAITest {
 
         assertThrows(UnsupportedOperationException.class, () -> gm.getTodasAsCartas().clear());
         assertThrows(UnsupportedOperationException.class, () -> gm.getBancoDePerguntas().clear());
+        assertThrows(UnsupportedOperationException.class, () -> gm.getPerguntasJaFeitas().clear());
     }
 
     @Test
@@ -43,7 +44,7 @@ class GameManagerAndAITest {
         gm.alternarModoPalpite();
         assertTrue(gm.isModoPalpite());
 
-        boolean acertou = gm.verificarPalpite(gm.getEquipeOponente().getCartaSecreta(), true);
+        boolean acertou = gm.verificarPalpite(gm.getEquipeOponente().cartaSecreta(), true);
         assertTrue(acertou);
         assertTrue(gm.isJogoFinalizado());
         assertThrows(IllegalStateException.class,
@@ -53,17 +54,19 @@ class GameManagerAndAITest {
         assertFalse(gm.isJogoFinalizado());
         assertFalse(gm.isEsperandoRespostaDoJogador());
         assertFalse(gm.isModoPalpite());
+        assertTrue(gm.getPerguntasJaFeitas().isEmpty());
         assertEquals(gm.getTurnoAtual() == Turno.JOGADOR, gm.isMyTurn());
     }
 
     @Test
-    void opponentAIDeveVencerTodasAs20CartasEmAte6Turnos() {
+    void opponentAIDeveVencerTodasAsCartasNoLimiteLogaritmico() {
         GameManager gm = new GameManager(new OpponentAI());
         List<Carta> todas = gm.getTodasAsCartas();
+        int maxEsperado = (int) Math.ceil(Math.log(todas.size()) / Math.log(2.0)) + 1;
 
         for (Carta alvo : todas) {
             gm.iniciarNovoJogo();
-            gm.getSuaEquipe().setCartaSecreta(alvo);
+            gm.definirCartaSecretaJogador(alvo);
 
             int turnos = 0;
             boolean venceu = false;
@@ -78,12 +81,13 @@ class GameManagerAndAITest {
                 } else if (resultado.palpite() != null) {
                     venceu = resultado.palpite().acertou();
                 } else {
-                    throw new AssertionError("IA retornou ação nula para " + alvo.getNome());
+                    throw new AssertionError("IA retornou ação nula para " + alvo.nome());
                 }
             }
 
-            assertTrue(venceu, "IA não acertou a carta " + alvo.getNome());
-            assertTrue(turnos <= 6, "IA precisou de " + turnos + " turnos para " + alvo.getNome() + " (máximo esperado: 6).");
+            assertTrue(venceu, "IA não acertou a carta " + alvo.nome());
+            assertTrue(turnos <= maxEsperado,
+                    "IA precisou de " + turnos + " turnos para " + alvo.nome() + " (máximo esperado: " + maxEsperado + ").");
         }
     }
 
@@ -101,16 +105,16 @@ class GameManagerAndAITest {
         assertThrows(IllegalArgumentException.class, () -> gmRede.processarRespostaDoJogador(null, true));
 
         OpponentAI ai = new OpponentAI();
-        assertNull(ai.decidirAcao(gmRede.getBancoDePerguntas(), List.of()));
+        assertNull(ai.escolherProximaAcao(gmRede.getBancoDePerguntas()));
         ai.iniciarNovaPartida(gmRede.getTodasAsCartas());
 
-        Pergunta p29 = gmRede.getBancoDePerguntas().stream().filter(p -> p.getId() == 29).findFirst().orElseThrow();
-        Pergunta p30 = gmRede.getBancoDePerguntas().stream().filter(p -> p.getId() == 30).findFirst().orElseThrow();
+        Pergunta p29 = gmRede.getBancoDePerguntas().stream().filter(p -> p.id() == 29).findFirst().orElseThrow();
+        Pergunta p30 = gmRede.getBancoDePerguntas().stream().filter(p -> p.id() == 30).findFirst().orElseThrow();
         ai.processarRespostaDoJogador(p29, true);
         ai.processarRespostaDoJogador(p30, true);
-        assertNull(ai.decidirAcao(gmRede.getBancoDePerguntas(), List.of()));
+        assertNull(ai.escolherProximaAcao(gmRede.getBancoDePerguntas()));
 
         ai.iniciarNovaPartida(gmRede.getTodasAsCartas());
-        assertNotNull(ai.decidirAcao(gmRede.getBancoDePerguntas(), List.of()));
+        assertNotNull(ai.escolherProximaAcao(gmRede.getBancoDePerguntas()));
     }
 }

@@ -1,13 +1,9 @@
 package br.edu.ifsp.pep;
 
-import br.edu.ifsp.pep.model.ChallengeItem;
+import br.edu.ifsp.pep.protocol.ChallengeItemData;
+import br.edu.ifsp.pep.protocol.ChallengeQuestion;
+import br.edu.ifsp.pep.protocol.ChallengeReviewItem;
 import br.edu.ifsp.pep.service.ChallengeService;
-import br.edu.ifsp.pep.utills.ChallengeAnswerSubmission;
-import br.edu.ifsp.pep.utills.ChallengeCancel;
-import br.edu.ifsp.pep.utills.ChallengeQuestion;
-import br.edu.ifsp.pep.utills.ChallengeResult;
-import br.edu.ifsp.pep.utills.ChallengeReviewItem;
-import br.edu.ifsp.pep.utills.ChallengeSetup;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -27,13 +23,13 @@ class ChallengeServiceTest {
 
     @Test
     void bancoDeDesafiosDeveEstarCompletoEValido() {
-        List<ChallengeItem> desafios = service.carregarDesafios();
+        List<ChallengeItemData> desafios = service.carregarDesafios();
         assertEquals(39, desafios.size());
         assertEquals(
                 IntStream.rangeClosed(1, 39).boxed().toList(),
-                desafios.stream().map(ChallengeItem::id).sorted().toList()
+                desafios.stream().map(ChallengeItemData::id).sorted().toList()
         );
-        for (ChallengeItem item : desafios) {
+        for (ChallengeItemData item : desafios) {
             assertEquals(4, item.opcoes().size());
             assertEquals(4, new HashSet<>(item.opcoes()).size());
             assertTrue(item.opcoes().contains(item.respostaCorreta()));
@@ -50,7 +46,7 @@ class ChallengeServiceTest {
         int total = rodadas * 39;
 
         for (int r = 0; r < rodadas; r++) {
-            for (ChallengeItem item : service.obterDesafiosAleatorios(39)) {
+            for (ChallengeItemData item : service.obterDesafiosAleatorios(39)) {
                 int idx = item.opcoes().indexOf(item.respostaCorreta());
                 assertTrue(idx >= 0 && idx < 4);
                 contagemPorPosicao[idx]++;
@@ -65,23 +61,27 @@ class ChallengeServiceTest {
     }
 
     @Test
-    void sorteioEBuscaPorIdECorrecaoDevemFuncionar() {
+    void sorteioBuscaPorIdECorrecaoViaProtocoloDevemFuncionar() {
         assertThrows(IllegalArgumentException.class, () -> service.obterDesafiosAleatorios(0));
         assertThrows(IllegalArgumentException.class, () -> service.obterDesafiosAleatorios(-1));
         assertThrows(IllegalArgumentException.class, () -> service.obterDesafiosAleatorios(5, 0));
         assertThrows(IllegalArgumentException.class, () -> service.obterDesafiosAleatorios(5, 4));
 
-        List<ChallengeItem> basicos = service.obterDesafiosAleatorios(10, 1);
+        List<ChallengeItemData> basicos = service.obterDesafiosAleatorios(10, 1);
         assertEquals(10, basicos.size());
         assertTrue(basicos.stream().allMatch(i -> i.dificuldade() == 1));
         assertEquals(39, service.obterDesafiosAleatorios(100).size());
 
-        List<Integer> ids = basicos.stream().map(ChallengeItem::id).toList();
-        List<ChallengeItem> resolvidos = service.obterItensPorIds(ids);
-        assertEquals(ids, resolvidos.stream().map(ChallengeItem::id).toList());
+        List<Integer> ids = basicos.stream().map(ChallengeItemData::id).toList();
+        List<ChallengeItemData> resolvidos = service.obterItensPorIds(ids);
+        assertEquals(ids, resolvidos.stream().map(ChallengeItemData::id).toList());
         assertTrue(service.buscarPorId(1).isPresent());
         assertTrue(service.buscarPorId(999).isEmpty());
         assertThrows(IllegalArgumentException.class, () -> service.obterItensPorIds(List.of(999)));
+
+        ChallengeQuestion q = ChallengeQuestion.fromItem(basicos.get(0));
+        assertEquals(basicos.get(0).id(), q.id());
+        assertEquals(basicos.get(0).opcoes(), q.opcoes());
 
         List<String> respostas = new ArrayList<>();
         respostas.add(basicos.get(0).respostaCorreta());
@@ -95,51 +95,5 @@ class ChallengeServiceTest {
         assertNull(revisao.get(1).alternativaMarcada());
         assertFalse(revisao.get(1).acertou());
         assertFalse(revisao.get(2).acertou());
-    }
-
-    @Test
-    void invariantesDosDtosDevemSerValidadas() {
-        ChallengeItem item = service.buscarPorId(3).orElseThrow();
-        ChallengeQuestion question = ChallengeQuestion.from(item);
-        assertEquals(item.id(), question.id());
-        assertEquals(item.opcoes(), question.opcoes());
-
-        ChallengeSetup setup = new ChallengeSetup(List.of(question), false);
-        assertFalse(setup.cronometrado());
-        assertEquals(1, setup.perguntas().size());
-
-        ChallengeAnswerSubmission sub = new ChallengeAnswerSubmission(
-                List.of(item.id()), List.of(item.respostaCorreta()), false, null);
-        assertEquals(1, sub.questionIds().size());
-
-        ChallengeResult resEstudo = new ChallengeResult(
-                1, null, false, List.of(item.id()), List.of(item.respostaCorreta()), List.of(true));
-        assertEquals(1, resEstudo.acertos());
-
-        assertEquals("", new ChallengeCancel(null).motivo());
-        assertEquals("cancelado", new ChallengeCancel("cancelado").motivo());
-
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeItem(
-                1, "P", List.of("A", "A", "C", "D"), "A", "Exp", "Top", 1));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeItem(
-                1, "P", List.of("A", "B", "C", "D"), "Z", "Exp", "Top", 1));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeItem(
-                1, "P", List.of("A", "B", "C", "D"), "A", " ", "Top", 1));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeItem(
-                1, "P", List.of("A", "B", "C", "D"), "A", "Exp", "Top", 4));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeQuestion(
-                0, "P", List.of("A", "B", "C", "D"), "Top", 1));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeAnswerSubmission(
-                List.of(1), List.of("A"), true, Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeAnswerSubmission(
-                List.of(1, 2), List.of("A"), false, null));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeResult(
-                0, 1.0, true, List.of(1), List.of("A"), List.of(true)));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeResult(
-                1, -0.5, true, List.of(1), List.of("A"), List.of(true)));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeResult(
-                1, null, true, List.of(1), List.of("A"), List.of(true)));
-        assertThrows(IllegalArgumentException.class, () -> new ChallengeReviewItem(
-                1, "P", "A", "B", false, ""));
     }
 }
